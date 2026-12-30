@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("2%0(1C&ZX8zC1\x010,!2809c887%02BY08&B98X8bz8A07A9 8!X")

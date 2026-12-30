@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("92X00zx%9(09080CZ\x14B70z*29\x03x&9(1B1\x14* 7 $90\x03B'8\x14\xea219B82\x03Z#B9Z09\x00X207890")

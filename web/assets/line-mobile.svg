@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="522" height="169" viewBox="60 56 522 169" fill="none" role="img" aria-label="A computer and phone connected by a private local bridge">
+<defs>
+ <linearGradient id="glow" x1="0" y1="0" x2="1" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#b9e6ae"/><stop offset="1" stop-color="#7aaa8f"/></linearGradient>
+ <pattern id="mesh" width="30" height="18" patternUnits="userSpaceOnUse" patternTransform="matrix(1,.3,-1,.3,120,102)"><path d="M0 0H30V18" stroke="#8ab59b" stroke-width=".75"/></pattern>
+ <linearGradient id="fade"><stop stop-color="black"/><stop offset=".2" stop-color="white"/><stop offset=".8" stop-color="white"/><stop offset="1" stop-color="black"/></linearGradient>
+ <mask id="v"><ellipse cx="330" cy="169" rx="310" ry="102" fill="url(#fade)"/></mask>
+</defs>
+<path fill="url(#mesh)" d="M-15 80h710v200H-15z" mask="url(#v)" opacity=".26"/>
+<!-- cutaway island footing -->
+<path d="m57 152 93-36 127 41-94 40Z" fill="#305348" stroke="#83a992" stroke-width="1.2"/>
+<path d="m57 152 126 44v9L57 161z" fill="#1d3c34" stroke="#698b78"/>
+<path d="m183 196 94-39v9l-94 39z" fill="#436554" stroke="#789d81"/>
+<path d="m385 173 80-32 105 34-78 35z" fill="#35564a" stroke="#8aae93"/>
+<path d="m385 173 107 37v8l-107-37z" fill="#203d33" stroke="#668674"/>
+<path d="m492 210 78-35v8l-78 35z" fill="#426452" stroke="#789d81"/>
+<!-- laptop: display and hinge -->
+<path d="m105 77 100 32-7 66-101-33z" fill="#1d362f" stroke="#d1dfb8" stroke-width="2.1" stroke-linejoin="round"/>
+<path d="m110 85 88 28-5 52-89-28z" fill="#456451" stroke="#9cb599"/>
+<path d="m97 142 101 33-33 13-102-34z" fill="#b3bf9e" stroke="#c8d2ac" stroke-width="1.3" stroke-linejoin="round"/>
+<path d="m64 155 101 33 33-13v3l-33 14-101-34z" fill="#526c57" stroke="#bac8a5"/>
+<path d="m98 148 78 26-11 4-79-26z" fill="#48604f" stroke="#6c8470"/>
+<g stroke="#9dac91" stroke-width=".7"><path d="m99 151 72 24m-76-22 72 24m-65-26-9 4m17-1-8 4m15-1-7 4m15-2-7 4m15-1-7 4m15-2-7 4m15-1-7 4m15-1-7 4m15-1-7 4"/></g>
+<path d="m128 118 12 4m-13 2 24 8m-25-2 16 5" stroke="#c2daaf" stroke-width="2" stroke-linecap="round"/>
+<circle cx="175" cy="121" r="3" fill="#d0ed9c"/>
+<!-- bridge across the channel, two decks -->
+<path d="m218 166 75 24c10 3 15 2 27-3l70-30c8-3 13-4 23 0l50 16" stroke="#152d26" stroke-width="13" stroke-linecap="round"/>
+<path d="m218 164 75 24c10 3 15 2 27-3l70-30c8-3 13-4 23 0l50 16" stroke="#6f927b" stroke-width="7" stroke-linecap="round"/>
+<path d="m218 164 75 24c10 3 15 2 27-3l70-30c8-3 13-4 23 0l50 16" stroke="#d8e9b4" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="4 7"/>
+<!-- bridge towers and pylons -->
+<g stroke-linejoin="round"><path d="m313 185 1-53 6-3-1 53-6 3z" fill="#88a78a" stroke="#bfcd9e"/><path d="m353 170 1-53 6-3-1 53-6 3z" fill="#8fa78d" stroke="#cad6a6"/></g>
+<g stroke="#e2ba8f" stroke-width="1.25"><path d="M224 163q53 22 93-33 19 30 40-15 21 45 53 39"/><path d="M257 169v7m16-10v15m16-22v25m15-38v40m26-45v37m13-47v41m28-34v21m15-10v0"/></g>
+<path d="m248 173 10 3 8-3-10-3z" fill="#eab78a"/><path d="m329 181 9-4 7 2-9 4z" fill="#d2efa7"/><path d="m421 158 11 4 8-3-11-4z" fill="#f0b487"/>
+<!-- handset and cradle -->
+<path d="m444 88 47 15q6 2 6 9l-6 77q0 6-7 4l-46-15q-4-2-4-8l5-76q1-6 5-6z" fill="#213d32" stroke="#d2d9b4" stroke-width="2"/>
+<path d="m445 94 45 14-6 77-44-14z" fill="url(#glow)" stroke="#7c9a7c"/>
+<path d="m459 99 13 4-1 3-13-4z" fill="#213d32"/>
+<circle cx="465" cy="140" r="10" fill="#385a49"/><path d="m459 140 4 4 8-8" stroke="#d1e9ad" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="m444 175 48 15 7-3-45-15z" fill="#79947f"/><path d="m444 175 48 15v5l-48-15z" fill="#58745e"/>
+<!-- registration marks -->
+<g fill="#b6d0b3" opacity=".7"><circle cx="83" cy="209" r="2"/><circle cx="397" cy="78" r="1.6"/><circle cx="545" cy="111" r="2"/></g>
+<g stroke="#83a68c" opacity=".8"><path d="M53 74h10m-5-5v10m480 127h8m-4-4v8m-273-136h8m-4-4v8"/></g>
+<path d="m489 71 29-13h68" stroke="#6d927a" stroke-dasharray="2 4"/><circle cx="589" cy="58" r="3" fill="#d0e7a3"/>
+<path d="m113 201-26 14H28" stroke="#668b73" stroke-dasharray="2 4"/><circle cx="24" cy="215" r="3" fill="#dba883"/>
+</svg>

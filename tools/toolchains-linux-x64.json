@@ -1,0 +1,98 @@
+{
+  "schema": 1,
+  "platform": "linux/amd64",
+  "xMobile": "v0.0.0-20261210021432-8278c22f72ca",
+  "sources": {
+    "go": "https://go.dev/dl/?mode=json",
+    "jdk": "https://api.adoptium.net/v3/assets/latest/21/hotspot?architecture=x64&image_type=jdk&os=linux&vendor=eclipse",
+    "android": "https://dl.google.com/android/repository/repository2-3.xml",
+    "debian": "https://deb.debian.org/debian/dists/trixie/main/binary-amd64/Packages.xz"
+  },
+  "archives": [
+    {
+      "name": "go",
+      "file": "go1.27.5.linux-amd64.tar.gz",
+      "url": "https://dl.google.com/go/go1.27.5.linux-amd64.tar.gz",
+      "format": "tgz",
+      "dest": "go",
+      "sha256": "174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91",
+      "bytes": 70771336
+    },
+    {
+      "name": "jdk",
+      "file": "OpenJDK21U-jdk_x64_linux_hotspot_21.0.13.1_2.tar.gz",
+      "url": "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jdk_x64_linux_hotspot_21.0.13.1_2.tar.gz",
+      "format": "tgz",
+      "dest": "jdk",
+      "sha256": "bb8a93f9ae6e7a693b2b721e85dbeff26ae1a77447985a8d7afcdd9c7cf6222e",
+      "bytes": 207869899
+    },
+    {
+      "name": "android-platform",
+      "file": "platform-36_r02.zip",
+      "url": "https://dl.google.com/android/repository/platform-36_r02.zip",
+      "format": "zip",
+      "dest": "android-sdk/platforms/android-36",
+      "googleSha1": "2c1a80dd4d9f7d0e6dd336ec603d9b5c55a6f576",
+      "sha256": "37607369a28c5b640b3a7998868d45898ebcb777565a0e85f9acf36f29631d2e",
+      "bytes": 65878410
+    },
+    {
+      "name": "android-build-tools",
+      "file": "build-tools_r36_linux.zip",
+      "url": "https://dl.google.com/android/repository/build-tools_r36_linux.zip",
+      "format": "zip",
+      "dest": "android-sdk/build-tools/36.0.0",
+      "googleSha1": "b0b6376977657e8ad9b969bacf4093601da2c6fb",
+      "sha256": "5d9ac77fb6ff43d9da518a337b4fcf8f9097113df531d99ccefe80ef7ce8250b",
+      "bytes": 63737259
+    },
+    {
+      "name": "android-platform-tools",
+      "file": "platform-tools_r37.0.4-linux.zip",
+      "url": "https://dl.google.com/android/repository/platform-tools_r37.0.4-linux.zip",
+      "format": "zip",
+      "dest": "android-sdk/platform-tools",
+      "googleSha1": "ea47cb02c83c6194957d618fe62c3d68bccd7f38",
+      "sha256": "dc3b78d8707b2163a510bc6a4715315e7735df71282d5112544fceeb96ad9ec8",
+      "bytes": 9562182
+    },
+    {
+      "name": "android-ndk",
+      "file": "android-ndk-r28c-linux.zip",
+      "url": "https://dl.google.com/android/repository/android-ndk-r28c-linux.zip",
+      "format": "zip",
+      "dest": "android-sdk/ndk/28.2.13676358",
+      "googleSha1": "a7b54a5de87fecd125a17d54f73c446199e72a64",
+      "sha256": "dfb20d396df28ca02a8c708314b814a4d961dc9074f9a161932746f815aa552f",
+      "bytes": 722261334
+    },
+    {
+      "name": "nsis",
+      "file": "nsis_3.11-1_amd64.deb",
+      "url": "https://deb.debian.org/debian/pool/main/n/nsis/nsis_3.11-1_amd64.deb",
+      "format": "deb",
+      "dest": "nsis",
+      "sha256": "e6eb6ffb70f0df09e95dedb2d2cf55ad3c2679f7c2ae357d0c00cc4c83178690",
+      "bytes": 568816
+    },
+    {
+      "name": "nsis-common",
+      "file": "nsis-common_3.11-1_all.deb",
+      "url": "https://deb.debian.org/debian/pool/main/n/nsis/nsis-common_3.11-1_all.deb",
+      "format": "deb",
+      "dest": "nsis",
+      "sha256": "103a3284c1a5356efa0aba90fdfc391c3cde8e7df8726377cef0f98471584047",
+      "bytes": 1168188
+    },
+    {
+      "name": "windres",
+      "file": "binutils-mingw-w64-x86-64_2.44-3+12+b1_amd64.deb",
+      "url": "https://deb.debian.org/debian/pool/main/b/binutils-mingw-w64/binutils-mingw-w64-x86-64_2.44-3+12+b1_amd64.deb",
+      "format": "deb",
+      "dest": "mingw",
+      "sha256": "b53f4a091b16a0d0952b8e3bd6027931641386258f96b37db1f0c62c787221d3",
+      "bytes": 3473344
+    }
+  ]
+}

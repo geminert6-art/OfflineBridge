@@ -1,0 +1,32 @@
+1 ICON "OfflineBridge.ico"
+1 24 "OfflineBridge.manifest"
+2 RCDATA "LICENSE.txt"
+3 RCDATA "THIRD_PARTY_NOTICES.txt"
+1 VERSIONINFO
+FILEVERSION @TUPLE@
+PRODUCTVERSION @TUPLE@
+FILEFLAGSMASK 0x3fL
+FILEFLAGS 0x0L
+FILEOS 0x40004L
+FILETYPE 0x1L
+FILESUBTYPE 0x0L
+BEGIN
+ BLOCK "StringFileInfo"
+ BEGIN
+  BLOCK "040904b0"
+  BEGIN
+   VALUE "CompanyName", "OfflineBridge contributors\0"
+   VALUE "FileDescription", "OfflineBridge local file transfer\0"
+   VALUE "FileVersion", "@VERSION@\0"
+   VALUE "InternalName", "OfflineBridge.exe\0"
+   VALUE "LegalCopyright", "Copyright OfflineBridge contributors\0"
+   VALUE "OriginalFilename", "OfflineBridge.exe\0"
+   VALUE "ProductName", "OfflineBridge\0"
+   VALUE "ProductVersion", "@VERSION@\0"
+  END
+ END
+ BLOCK "VarFileInfo"
+ BEGIN
+  VALUE "Translation", 0x409, 1200
+ END
+END

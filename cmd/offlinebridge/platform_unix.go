@@ -1,0 +1,76 @@
+//go:build !windows
+
+package main
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"syscall"
+)
+
+func defaults() (string, string, error) {
+	home, e := os.UserHomeDir()
+	if e != nil {
+		return "", "", e
+	}
+	state := os.Getenv("XDG_STATE_HOME")
+	if !filepath.IsAbs(state) {
+		state = filepath.Join(home, ".local", "state")
+	}
+	return filepath.Join(state, "OfflineBridge"), filepath.Join(home, "Downloads", "OfflineBridge Inbox"), nil
+}
+func caseInsensitiveEqual(a, b string) bool { return false }
+func ownerIsSelf(i os.FileInfo) bool {
+	s, ok := i.Sys().(*syscall.Stat_t)
+	return ok && uint64(s.Uid) == uint64(os.Getuid())
+}
+func preparePrivateDir(dir string) error {
+	if e := os.MkdirAll(dir, 0700); e != nil {
+		return e
+	}
+	if e := realDir(dir); e != nil {
+		return e
+	}
+	i, e := os.Lstat(dir)
+	if e != nil {
+		return e
+	}
+	if !ownerIsSelf(i) || i.Mode().Perm()&0077 != 0 {
+		return errors.New("state folder must belong to this user and have permissions 0700. Use a new folder rather than sharing one")
+	}
+	return nil
+}
+func checkPrivateRecord(_ string, i os.FileInfo) error {
+	s, ok := i.Sys().(*syscall.Stat_t)
+	if !ok || !ownerIsSelf(i) || i.Mode().Perm()&0077 != 0 || s.Nlink != 1 {
+		return errors.New("desktop session file is not private to this user")
+	}
+	return nil
+}
+func checkReadyParent(_ string, i os.FileInfo) error {
+	if !ownerIsSelf(i) || i.Mode().Perm()&0077 != 0 {
+		return errors.New("choose a private readiness directory owned by this user (0700)")
+	}
+	return nil
+}
+func protectRecord(b []byte) ([]byte, error)   { return b, nil }
+func unprotectRecord(b []byte) ([]byte, error) { return b, nil }
+func openUI(s string) error {
+	if !validUIURL(s) {
+		return errors.New("invalid local launch address")
+	}
+	app := "xdg-open"
+	if runtime.GOOS == "darwin" {
+		app = "open"
+	}
+	cmd := exec.Command(app, s)
+	if e := cmd.Start(); e != nil {
+		return e
+	}
+	return cmd.Process.Release()
+}
+func showError(e error, _ bool) { fmt.Fprintln(os.Stderr, "OfflineBridge:", e) }

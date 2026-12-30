@@ -1,0 +1,17 @@
+OfflineBridge uses two local QR components. They are not downloaded at runtime.
+
+qrcode-generator 2.0.4
+Source: https://github.com/kazuhikoarase/qrcode-generator
+Distribution: https://registry.npmjs.org/qrcode-generator/-/qrcode-generator-2.0.4.tgz
+Archive integrity (registry): sha512-mZSiP6RnbHl4xL2Ap5HfkjLnmxfKcPWpWe/c+5XxCuetEenqmNFf1FH/ftXPCtFG5/TDobjsjz6sSNL0Sr8Z9g==
+Original unmodified ESM bundle dist/qrcode.mjs. Copyright (c) 2009 Kazuhiko Arase.
+License: MIT, see QR-LICENSE.txt.
+
+jsQR 1.4.0
+Source: https://github.com/cozmo/jsQR
+Distribution: https://registry.npmjs.org/jsqr/-/jsqr-1.4.0.tgz
+Archive integrity (registry): sha512-dxLob7q65Xg2DvstYkRpkYtmKm2sPJ9oFhrhmudT1dZvNFFTlroai3AWSpLey/w5vMcLBXRgOJsbXpdN9HzU/A==
+Original unmodified dist/jsQR.js bundle, renamed jsqr.js on disk.
+License: Apache-2.0, see JSQR-LICENSE.txt.
+
+Other OfflineBridge HTML/CSS/JS, illustration and logo are original project assets.

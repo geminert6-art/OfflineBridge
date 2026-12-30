@@ -1,0 +1,45 @@
+name: Bug report
+description: Describe a reproducible issue using disposable files
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please never attach real files, private keys, live invitations or personal logs. For security issues, follow SECURITY.md and use private disclosure.
+  - type: input
+    id: version
+    attributes:
+      label: OfflineBridge version and artifact type
+      placeholder: 1.0.0-rc.1 / Windows setup or Android APK
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Environment tested
+      options:
+        - Physical Windows
+        - Physical Android
+        - Android emulator
+        - Linux development or browser
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Reproduce with synthetic data
+      description: Include exact actions, file sizes, and whether devices were paired or linked.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and actual result
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Sanitized evidence
+      description: Redact names, private paths, IP addresses, pairing tokens and credentials.

@@ -1,0 +1,107 @@
+name: OfflineBridge build checks
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      package:
+        description: Build test-signed Android and unsigned Windows packages (large SDK download)
+        type: boolean
+        default: false
+permissions:
+  contents: read
+env:
+  GOTOOLCHAIN: local
+concurrency:
+  group: offlinebridge-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  tests:
+    name: Core tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - run: go mod verify
+      - run: go vet ./...
+      - run: go test -count=1 ./...
+      - if: runner.os == 'Linux'
+        run: node --test web/tests/ui.test.mjs
+      - if: runner.os == 'Linux'
+        run: |
+          python3 qa/packaging/test_spdx_exporter.py
+          python3 qa/packaging/test_source_tree.py
+      - if: runner.os == 'Linux'
+        run: go test -race -count=1 ./...
+
+  packages:
+    if: github.event_name == 'workflow_dispatch' && inputs.package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install locked build tools into workspace
+        run: python3 tools/bootstrap-linux.py --platform all
+      - name: Provide package extraction verifier
+        shell: bash
+        run: |
+          if ! command -v 7zz && ! command -v 7z; then
+            sudo apt-get update
+            sudo apt-get install --no-install-recommends -y p7zip-full
+          fi
+      - name: Build (temporary development identity for this CI run only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PYTHONDONTWRITEBYTECODE=1
+          source tools/cloud-env.sh
+          STORE="$PWD/dist"
+          ARCHIVE="$STORE/OfflineBridge-1.0.0-rc.1-source.zip"
+          python3 tools/package-source.py --out "$ARCHIVE"
+          SOURCE_ROOT="$(mktemp -d)"
+          unzip -q "$ARCHIVE" -d "$SOURCE_ROOT"
+          cd "$SOURCE_ROOT/OfflineBridge-1.0.0-rc.1"
+          # Keep the installed tools/caches from the checkout, but compile only this extraction.
+          source tools/cloud-env.sh
+          python3 tools/verify-source-tree.py --archive "$ARCHIVE" --tree . --out "$STORE/SOURCE_BEFORE.json"
+          go mod verify
+          bash platform/android/tests/run-safe-files.sh
+          OB_OUT="$STORE" tools/build-windows.sh
+          OB_OUT="$STORE" tools/build-android.sh
+          python3 tools/verify-source-tree.py --archive "$ARCHIVE" --tree . --out "$STORE/SOURCE_AFTER.json"
+          cmp "$STORE/SOURCE_BEFORE.json" "$STORE/SOURCE_AFTER.json"
+          python3 tools/verify-release.py --dist "$STORE" --source-zip "$ARCHIVE" --report "$STORE/packaging-report.json"
+          python3 tools/build-inventory.py --dist "$STORE" --out "$STORE/BUILD_INVENTORY.json"
+          python3 tools/package-sbom.py --dist "$STORE" --source-zip "$ARCHIVE" \
+            --inventory "$STORE/BUILD_INVENTORY.json" --packaging-report "$STORE/packaging-report.json" \
+            --out "$STORE/OfflineBridge.spdx.json" --manifest "$STORE/RELEASE_MANIFEST.json"
+          (cd "$STORE" && sha256sum OfflineBridge-* OfflineBridge.spdx.json RELEASE_MANIFEST.json \
+             BUILD_INVENTORY.json packaging-report.json SOURCE_BEFORE.json SOURCE_AFTER.json > SHA256SUMS.txt \
+             && sha256sum -c SHA256SUMS.txt)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: OfflineBridge-development-builds
+          path: |
+            dist/OfflineBridge-*
+            dist/SHA256SUMS.txt
+            dist/packaging-report.json
+            dist/BUILD_INVENTORY.json
+            dist/OfflineBridge.spdx.json
+            dist/RELEASE_MANIFEST.json
+            dist/SOURCE_BEFORE.json
+            dist/SOURCE_AFTER.json
+          retention-days: 7
+          if-no-files-found: error
+          include-hidden-files: false

@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "platform": "linux/amd64",
+  "scope": "Optional local development QA and formatting tools; never shipped in runtime packages.",
+  "archives": [
+    {
+      "name": "chrome-headless-shell",
+      "version": "159.0.8154.112",
+      "file": "chrome-headless-shell-linux64.zip",
+      "url": "https://storage.googleapis.com/chrome-for-testing-public/159.0.8154.112/linux64/chrome-headless-shell-linux64.zip",
+      "sha256": "698e182d4e1144476a76e1453057a7cd8b4a5532270ff8813942df620b02a802",
+      "bytes": 131970436,
+      "provenance": "Exact published Chrome for Testing known-good versions catalog entry, official HTTPS archive, extracted version and CRC verified; observed archive digest pinned for subsequent recovery."
+    },
+    {
+      "name": "axe-core",
+      "version": "4.10.3",
+      "file": "axe-core-4.10.3.tgz",
+      "url": "https://registry.npmjs.org/axe-core/-/axe-core-4.10.3.tgz",
+      "sha256": "0f2b4d7dcdf7d1219df8d1959ad68e565f51d14c3f0d88bb71cd59abeb956292",
+      "integrity": "sha512-Xm7bpRXnDSX2YE2YFfBk2FnF0ep6tmG7xPh8iHee8MIcrgq762Nkce856dYtJYLkuIoYZvGfTs/PbZhideTcEg==",
+      "bytes": 563802,
+      "bundleSha256": "880970c081707360e64f34cea25ff91892f5bc95675b0776925b9709dd8a68bb"
+    },
+    {
+      "name": "7zip",
+      "version": "25.01+dfsg-1~deb13u2",
+      "file": "7zip_25.01+dfsg-1~deb13u2_amd64.deb",
+      "url": "https://deb.debian.org/debian/pool/main/7/7zip/7zip_25.01+dfsg-1~deb13u2_amd64.deb",
+      "sha256": "b2cb210bee3be6a10230b38b8645d71846d19364b157f44fd08e1a54cae1652f",
+      "bytes": 1573700,
+      "provenance": "Official Debian Trixie package index digest."
+    },
+    {
+      "name": "prettier",
+      "version": "3.10.3",
+      "file": "prettier-3.10.3.tgz",
+      "url": "https://registry.npmjs.org/prettier/-/prettier-3.10.3.tgz",
+      "sha256": "ffa3b7561988ecf005bf73684c2a04364470f11c8c12834224bc8915d797467c",
+      "integrity": "sha512-BTnIlluKDaNehpeqxmLdnGWzqQymkp9A7bk0oPcKBeXaTGreVa0Kc/Wmu/T1baKNCbxvDPBVCaRP4ZGCfL16QA==",
+      "bytes": 3320483
+    },
+    {
+      "name": "ruff",
+      "version": "0.17.8",
+      "file": "ruff-0.17.8-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+      "url": "https://files.pythonhosted.org/packages/7e/b2/8c90754ea9ee2adb2b91b2fcf9f38f5e2ca85b8f71c9dbc41f0c01c2fccb/ruff-0.17.8-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+      "sha256": "c7bd5ecaa7d7546b337e0219be60a935b1bb9ef390fa337c7879b691bc022824",
+      "bytes": 10681754,
+      "provenance": "Official PyPI wheel SHA-256."
+    }
+  ]
+}

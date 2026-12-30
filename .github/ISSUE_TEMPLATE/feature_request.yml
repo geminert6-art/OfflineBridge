@@ -1,0 +1,26 @@
+name: Feature request
+description: Propose a concrete improvement for private offline transfers or synchronization
+title: "[Feature]: "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What recurring problem does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Desired workflow
+      description: Describe the steps and what should happen, including where the user grants or revokes access.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Current workaround and alternatives
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Platform, privacy and data-safety constraints
+      description: Include offline use, storage provider, accessibility, large files, consent, data preservation and recovery. Avoid personal details and sensitive device information.

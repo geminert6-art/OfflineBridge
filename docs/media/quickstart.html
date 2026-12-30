@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OfflineBridge | Quick start</title>
+<style>
+@page{size:A4;margin:0}
+:root{--ink:#18362c;--ink2:#234b3d;--muted:#496057;--cream:#f7f6ed;--paper:#fffef9;--line:#cdd4c2;--lichen:#d3eaa1;--pale:#eef2df;--sand:#f5e6c5;--ochre:#755025}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:#d9ddd3;color:var(--ink);font-family:"Liberation Sans",Arial,sans-serif;font-size:10.7pt;line-height:1.33;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{width:210mm;margin:auto}
+.page{position:relative;width:210mm;height:296.8mm;margin:0 auto;background:var(--cream);padding:13mm 14mm 19mm;break-after:page;overflow:hidden}
+.page:last-child{break-after:auto}
+.top{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding-bottom:3.4mm;margin-bottom:5mm}
+.brand{display:flex;align-items:center;font-size:13pt;font-weight:700;letter-spacing:-.4pt;gap:2.5mm}
+.brand svg{width:8.3mm;height:8.3mm}
+.tag,.eyebrow{font-size:8.8pt;font-weight:700;letter-spacing:.9pt;text-transform:uppercase;color:var(--muted)}
+h1,h2,h3,p,figure,ol,ul{margin:0}
+h1{font-size:42pt;line-height:.98;letter-spacing:-2.4pt;font-weight:700;max-width:164mm}
+h2{font-size:30pt;line-height:1.025;letter-spacing:-1.15pt}
+h3{font-size:14pt;line-height:1.12;letter-spacing:-.25pt;margin-bottom:1.8mm}
+p+p{margin-top:1.6mm}
+p.lead{font-size:13.6pt;line-height:1.25;color:var(--muted);margin:3.4mm 0 4.6mm;max-width:166mm}
+.hero{background:var(--ink);color:var(--cream);border-radius:3mm;padding:6mm 7mm}
+.hero .eyebrow{color:var(--lichen);margin-bottom:2.4mm}
+.hero p{color:#e3ebd9;font-size:12pt;margin-top:3.4mm;max-width:155mm}
+.hero h1 span{color:var(--lichen)}
+#start .hero h1{font-size:38pt}
+#start figure .shot{width:150mm;margin:auto}
+#start figure figcaption{text-align:center}
+#start .card{padding:3.5mm}
+#start .note{margin-top:3mm}
+.rail{display:flex;gap:2mm;margin-top:3.6mm;align-items:center;flex-wrap:wrap}
+.chip{display:inline-block;font-size:8.3pt;font-weight:700;border:1px solid var(--line);border-radius:12mm;padding:1.15mm 2.4mm;color:var(--ink);background:var(--paper)}
+.chip.dark{color:var(--lichen);background:transparent;border-color:#69927b}
+.shot{display:block;width:100%;border:1px solid #b9c5b5;border-radius:2mm;object-fit:contain;background:var(--paper)}
+figcaption{color:var(--muted);font-size:8.5pt;line-height:1.25;margin:1.4mm 0 0}
+img{display:block;max-width:100%}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:4mm}
+.cols3{display:grid;grid-template-columns:repeat(3,1fr);gap:3mm}
+.card{border:1px solid var(--line);border-radius:2.7mm;background:var(--paper);padding:4mm}
+.card p{font-size:10.3pt;line-height:1.33}
+.card .num{width:6.4mm;height:6.4mm;line-height:6.4mm;text-align:center;border-radius:50%;background:var(--lichen);font-size:9.5pt;font-weight:700;margin-bottom:2.3mm}
+.note{background:var(--pale);border-left:1.3mm solid var(--ink2);border-radius:1.7mm;padding:3mm 3.5mm;margin-top:4mm;font-size:10pt;line-height:1.3}
+.note.warn{background:var(--sand);border-left-color:#a97733;color:#593b17}
+.note strong{display:inline}
+.small{font-size:9pt;line-height:1.3;color:var(--muted)}
+.kicker{color:var(--muted);font-size:9pt;font-weight:700;letter-spacing:.7pt;margin-bottom:1.6mm}
+.foot{position:absolute;bottom:8.5mm;left:14mm;right:14mm;border-top:1px solid var(--line);padding-top:2.4mm;display:flex;justify-content:space-between;align-items:center;font-size:8.6pt;font-weight:700;color:var(--muted)}
+.foot span:last-child{color:var(--ink);font-size:9.3pt}
+.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:2mm;margin:4mm 0}
+.flow div{background:var(--paper);border:1px solid var(--line);border-radius:2mm;padding:3mm 2.6mm;min-height:25mm}
+.flow b{display:block;font-size:11pt;line-height:1.1;margin-bottom:1.25mm}
+.flow p{font-size:9.2pt;line-height:1.27}
+.flow .n{font-weight:700;color:#527565;letter-spacing:.6pt;font-size:8pt;display:block;margin-bottom:1mm}
+.phonepair{display:grid;grid-template-columns:1fr 1fr;gap:10mm;justify-items:center;align-items:start;margin-top:4mm;padding:0 7mm}
+.phonepair figure{width:69mm}
+.phonepair .shot{width:auto;height:96mm;margin:auto;border-radius:3mm}
+.phonepair figcaption{font-size:8.7pt}
+.twoline{display:grid;grid-template-columns:1.1fr .9fr;gap:5mm;align-items:start}
+.stepcompact{display:flex;gap:2.7mm;margin-bottom:3mm}
+.stepcompact .n{flex:none;background:var(--lichen);font-weight:700;width:6.8mm;height:6.8mm;line-height:6.8mm;border-radius:50%;text-align:center;font-size:10pt}
+.stepcompact p{font-size:10.3pt}
+.screens-split{display:grid;grid-template-columns:1fr 1fr;gap:5mm;margin:3.5mm 0 3mm;align-items:start}
+.screens-split .shot{width:100%;height:auto}
+#folders .screens-split figure:nth-child(2) .shot{width:75mm;margin:auto}
+#folders .stepcompact{margin-bottom:2mm}
+#folders .card{padding:3mm}
+#policy .policies .shot{width:82mm;margin:auto}
+.policies{display:grid;grid-template-columns:1fr 1fr;gap:5mm;margin:3mm 0 0;align-items:start}
+.policyblock{background:var(--paper);padding:3.8mm;border:1px solid var(--line);border-radius:2.3mm;margin-bottom:2.3mm}
+.policyblock b{font-size:11.6pt;display:block;margin-bottom:.8mm}
+.policyblock p{font-size:10.1pt}
+.hr{height:1px;background:var(--line);margin:4.2mm 0}
+.storage-flow{display:grid;grid-template-columns:1fr 13mm 1fr;gap:2mm;align-items:center;margin:4mm 0}
+.storage-flow .pane{background:var(--paper);border:1px solid var(--line);border-radius:3mm;padding:4mm;min-height:27mm;display:flex;flex-direction:column;justify-content:center}
+.storage-flow .pane.dark{background:var(--ink);color:var(--cream);border-color:var(--ink)}
+.storage-flow .pane b{font-size:11.6pt;display:block;margin-bottom:1mm}
+.storage-flow .pane p{font-size:9.6pt;line-height:1.28}
+.storage-flow .pane.dark p{color:#e3ebd9}
+.storage-flow .arrow{text-align:center;font-size:21pt;color:var(--ink2);font-weight:700}
+.pills{display:flex;gap:2mm;margin:2.3mm 0}
+#folders .screens-split figure:first-child .shot{width:79mm;margin:auto}
+#folders .screens-split figure:nth-child(2) .shot{width:68mm;margin:auto}
+#folders .stepcompact{margin-bottom:2mm}
+.path-example{font-family:monospace;font-size:11.8pt;line-height:1.37;white-space:pre;background:var(--pale);padding:2mm;border-radius:1mm;margin:1.5mm 0}
+#policy .policies .shot{width:69mm; margin:auto}
+#android .troubleshoot .row{padding:2.2mm 0}
+#android .evidence p{font-size:9.2pt;line-height:1.25}
+a{color:var(--ink2);text-decoration:underline;text-underline-offset:2px;font-weight:700}
+.troubleshoot{border-top:1px solid var(--line);margin-top:2mm}
+.troubleshoot .row{display:grid;grid-template-columns:38mm 1fr;gap:4mm;padding:2.6mm 0;border-bottom:1px solid var(--line);font-size:10pt;line-height:1.27}
+.troubleshoot .row b{font-size:10.2pt;line-height:1.22}
+.evidence{border:1px solid var(--line);border-radius:2.5mm;padding:3.1mm 3.8mm;background:var(--paper);margin-top:3.3mm}
+.evidence p{font-size:9.2pt;line-height:1.29}
+@media screen{.page{margin:12px auto;box-shadow:0 2px 16px #19291f26}}
+@media print{html,body{background:white;width:210mm}.page{box-shadow:none;margin:0}}
+</style>
+</head>
+<body>
+<!-- Reusable graphic is the existing project's original mark, copied in inline vector form. -->
+<svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0" aria-hidden="true"><symbol id="mark" viewBox="0 0 60 60" fill="none">
+ <rect width="60" height="60" rx="17" fill="#1d3932"/>
+ <path d="M10 36.5 21 25.5c2.3-2.3 6-2.3 8.3 0L37 33" stroke="#d9f1b1" stroke-width="4.4" stroke-linecap="round"/>
+ <path d="m22.5 27 8-8a5.85 5.85 0 0 1 8.3 0l11 11" stroke="#d9f1b1" stroke-width="4.4" stroke-linecap="round"/>
+ <path d="m16.4 43.4 9.1-9.1a5.85 5.85 0 0 1 8.3 0l4.9 4.9" stroke="#e7ac80" stroke-width="4.4" stroke-linecap="round"/>
+</symbol></svg>
+<section class="page" id="start">
+<div class="top"><div class="brand"><svg aria-hidden="true"><use href="#mark"/></svg>OfflineBridge</div><div class="tag">Quick start · 1.0 RC</div></div>
+<div class="hero">
+<div class="eyebrow">A private line between your devices</div>
+<h1>Files move.<br><span>No cloud relay.</span></h1>
+<p>Pair your PC and phone, share files directly, and reconcile dedicated folders without an account or internet connection.</p>
+<div class="rail"><span class="chip dark">Windows x64</span><span class="chip dark">Android 8+</span><span class="chip dark">Local network</span></div>
+</div>
+<figure style="margin-top:4.4mm">
+<img class="shot" src="screens/desk.webp" alt="Actual OfflineBridge Transfer desk on a wide browser, showing Pair a device and Use an invitation.">
+<figcaption>Actual restored-build cloud Linux Chromium, desktop size, synthetic device. Not a native Windows installation.</figcaption>
+</figure>
+<div class="cols3" style="margin-top:4mm">
+<div class="card"><div class="num">1</div><h3>Install</h3><p>Use the Windows setup or portable EXE and Android APK. Check the file's SHA-256 against the release checksums.</p></div>
+<div class="card"><div class="num">2</div><h3>Connect</h3><p>Join the same trusted Wi-Fi or personal hotspot. Internet access is not required. Keep both apps reachable.</p></div>
+<div class="card"><div class="num">3</div><h3>Pair</h3><p>On one desk, create a one-use invitation. On the other, use the invitation and verify both identities.</p></div>
+</div>
+<div class="note warn"><strong>Candidate software.</strong> Windows unsigned; APK test-signed. R11/R12 Android share a newer development signer and cannot update R10 in place. R12 over R11 hardware upgrade is not yet tested. Keep working R10 unless choosing a fresh install after independent export/backup. Android native mode is unchanged. Start with disposable files; keep security protections on.</div>
+<div class="foot"><span>OFFLINEBRIDGE &nbsp; / &nbsp; GET CONNECTED</span><span>01 / 05</span></div>
+</section>
+
+<section class="page" id="transfer">
+<div class="top"><div class="brand"><svg aria-hidden="true"><use href="#mark"/></svg>OfflineBridge</div><div class="tag">01 · Pair &amp; transfer</div></div>
+<h2>Pair once.<br>Check the full fingerprint.</h2>
+<p class="lead">Names are hints, not proof. Compare the entire certificate fingerprint on both devices.</p>
+<div class="flow">
+<div><span class="n">01 · INVITE</span><b>Create</b><p>Pair a device (Lite: Devices → Create one-time invitation). Expires after two minutes.</p></div>
+<div><span class="n">02 · INSPECT</span><b>Image / text</b><p>Use an invitation. Read a QR image, optional photo or paste text. Review locally first.</p></div>
+<div><span class="n">03 · VERIFY</span><b>Request</b><p>Compare full fingerprint and LAN address, tick identity consent, then request pairing.</p></div>
+<div><span class="n">04 · TRUST</span><b>Approve</b><p>Inviter reviews the other fingerprint and explicitly approves. No short PIN or automatic trust.</p></div>
+</div>
+<div class="phonepair">
+<figure><img class="shot" src="screens/draft.webp" alt="Actual cloud Chromium phone-sized transfer draft showing selected file and trusted recipient."><figcaption><strong>A · Choose files.</strong> Select only intended files, then submit an offer.</figcaption></figure>
+<figure><img class="shot" src="screens/transfer.webp" alt="Actual cloud Chromium phone-sized Activity cropped to real transfer ledger and observed progress."><figcaption><strong>B · Observe progress.</strong> Activity displays actual committed bytes; check the completion receipt.</figcaption></figure>
+</div>
+<div class="grid2" style="margin-top:3mm">
+<div class="card"><h3>Send and receive</h3><p>Full UI: Browse files → Send offer. Lite: Send → Choose documents… → choose trusted recipient → confirm Send. Receiver reviews names and sizes, then accepts.</p></div>
+<div class="card"><h3>Reconnect &amp; retry</h3><p>Manual sends resume at durable offsets. Reopen both peers, verify a changed address and use Retry. Android files need explicit export (page 05).</p></div>
+</div>
+<p class="small" style="margin-top:2mm">Actual restored-build cloud Chromium captures at phone size, synthetic files; not physical Android. Never post live invitations or local launch URLs. Reject unexpected fingerprints.</p>
+<p class="small" style="margin-top:2mm"><b>No peer visible?</b> Guest Wi-Fi may isolate clients. Try a trusted hotspot without WAN. Keep the firewall enabled. Verify the actual peer IP/port; 127.0.0.1 reaches this device only.</p>
+<div class="foot"><span>OFFLINEBRIDGE &nbsp; / &nbsp; TRUST &amp; TRANSFER</span><span>02 / 05</span></div>
+</section>
+
+<section class="page" id="folders">
+<div class="top"><div class="brand"><svg aria-hidden="true"><use href="#mark"/></svg>OfflineBridge</div><div class="tag">02 · Folder scope</div></div>
+<h2>Match scope.<br>Preview before applying.</h2>
+<p class="lead">A link authorizes one trusted peer and one chosen folder, never the whole device.</p>
+<div class="grid2">
+<div class="stepcompact"><span class="n">1</span><div><h3>Match links</h3><p>Same link name and excluded paths on both devices. Android uses its private mirror.</p></div></div>
+<div class="stepcompact"><span class="n">2</span><div><h3>Compare</h3><p>Manual Preview matches scope and binds both grants before either scan.</p></div></div>
+<div class="stepcompact"><span class="n">3</span><div><h3>Stage</h3><p>Apply preview. Accept the sync offer privately. Downloaded ≠ applied.</p></div></div>
+<div class="stepcompact"><span class="n">4</span><div><h3>Review update</h3><p>Inspect exact paths, apply received update, then preview again. Equal files skip.</p></div></div>
+</div>
+<div class="screens-split">
+<figure><img class="shot" src="screens/scope.webp" alt="Actual Sharing scope canonical exclusions, selected local folder path omitted."><figcaption><strong>Scope.</strong> Exact relative file/subtree per line. No wildcard, absolute path or indentation; valid leading spaces count.</figcaption></figure>
+<figure><img class="shot" src="screens/preview.webp" alt="Actual restored-build filtered Review folder changes dialog."><figcaption><strong>Compare.</strong> Matching content sends no payload. A preview isn't delivery.</figcaption></figure>
+</div>
+<div class="note"><strong>Scope is immutable.</strong> If rules or link identity change, recreate matching links, retaining all files. One index: at most 16,384 files/65,536 entries. Narrow the selected folder or matching exclusions after a limit; no partial scan or false deletion preview.</div>
+<div class="note"><strong>Keep both by default.</strong> Full workspace supports explicit peer-version/restoration choices, retaining prior bytes and refusing stale edits. An unchanged local survivor missing on the peer can be archived only by separate single-path confirmation. No automatic delete/archive.</div>
+<p class="small" style="margin-top:2.2mm">Actual restored-build Chromium excerpts, generated fixtures. Excluded paths are not shared through this link; content in another included file still could be. Android's explicit local mirror copies may contain the full selected tree.</p>
+<div class="foot"><span>OFFLINEBRIDGE &nbsp; / &nbsp; REVIEWED RECONCILIATION</span><span>03 / 05</span></div>
+</section>
+
+<section class="page" id="policy">
+<div class="top"><div class="brand"><svg aria-hidden="true"><use href="#mark"/></svg>OfflineBridge</div><div class="tag">03 · Consent &amp; recovery</div></div>
+<h2>Your folder.<br>Your rules.</h2>
+<p class="lead">Default is manual. Consent belongs to the exact matching grant, not the entire device.</p>
+<div class="cols3" style="margin:2.6mm 0">
+<div class="card"><h3>Manual only</h3><p>Either end Off? No background lists, hashes or files.</p></div>
+<div class="card"><h3>Review only</h3><p>Both permit comparison. Detect changes, send no payload.</p></div>
+<div class="card"><h3>Apply safe changes</h3><p>Both opt in. Matching additions and baseline-safe updates; prior bytes retained.</p></div>
+</div>
+<div class="note"><strong>Limits.</strong> Safe sessions: 15 minutes, 128 files, 512 MiB per direction. Conflicts/deletions and changed preconditions stay manual. Off stops unsettled work. After expiry/restart, review a completed private receipt manually; cancel incomplete auto jobs, then preview again.</div>
+<p class="small" style="margin-top:2mm">Checks while running: about 2 minutes desktop/5 Android. Quiet metadata hints are not fresh hashes. Full recheck due 15/30 minutes; Check now requests full verification. Timers are not guaranteed.</p>
+<div class="policies" style="margin-top:3mm">
+<div>
+<h3>Recover after unlinking</h3>
+<div class="stepcompact"><span class="n">1</span><div><p>Folder links → <b>Recover versions from a folder</b> (Lite: Recover a retained version…). Select original folder/fixed mirror.</p></div></div>
+<div class="stepcompact"><span class="n">2</span><div><p>Search retained paths. Restore verified previous bytes to a different unused filename.</p></div></div>
+<div class="stepcompact"><span class="n">3</span><div><p>For overlapping Safe link: turn Off or expressly acknowledge possible later sync. Recovery itself makes no peer request.</p></div></div>
+<p class="small">Scope lasts 15 minutes in the process after selection. Expired/changed roots require reselection.</p>
+</div>
+<figure><img class="shot" src="screens/recovery-consent.webp" alt="Actual local recovery and overlapping Safe-link explicit acknowledgement, private folder omitted."><figcaption>Actual restored-build Chromium recovery warning. Synthetic alternate filename; local path omitted.</figcaption></figure>
+</div>
+<div class="grid2" style="margin-top:3mm">
+<div class="card"><h3>Keep / repair</h3><p>Full Versions can recover and repair prior local writes or explicitly forget a settled version. Never remove hidden recovery files to force a sync.</p></div>
+<div class="card"><h3>Stop access</h3><p>Remove link or revoke trust to end future authorization. Already-received files remain. Discard receipt removes only staged copies.</p></div>
+</div>
+<div class="foot"><span>OFFLINEBRIDGE &nbsp; / &nbsp; CONSENT &amp; RECOVERY</span><span>04 / 05</span></div>
+</section>
+
+<section class="page" id="android">
+<div class="top"><div class="brand"><svg aria-hidden="true"><use href="#mark"/></svg>OfflineBridge</div><div class="tag">04 · Android &amp; offline use</div></div>
+<h2>Save files to your phone.</h2>
+<p class="lead">Private Inbox and mirror files need explicit export to Android Files.</p>
+<div class="card"><h3>Ordinary received files</h3><p>Lite Inbox → Save to local folder… (full workspace Activity → Save to folder…). Approve a local destination in the Android system folder picker. R10 saves accumulated Inbox files in bounded batches. Repeats skip identical bytes; differing copies get a separate name, not an overwrite. Review partial provider-copy failures before retrying.</p></div>
+<div class="storage-flow">
+<div class="pane"><b>Chosen phone folder</b><p>Pick a dedicated local subfolder; grant and import/save explicitly.</p></div><div class="arrow" aria-hidden="true">⇄</div>
+<div class="pane dark"><b>Private mirror</b><p>Compare/review. Baseline-safe internal changes retain prior bytes. Export verified copies.</p></div>
+</div>
+<p class="small">Lite: Folder links → Choose / re-authorize folder… → Refresh private mirror → Preview / Review update → Save verified mirror copies. No automatic external-folder overwrite. Export important private files before clearing app data.</p>
+<div class="note warn"><strong>Native by default.</strong> Optional full UI uses Android System WebView. Native incoming reviews page through up to 512 files; original-name conflict choices require separate consent. For outbound comparisons &gt;256 entries, archive, repair or forget: Settings → Open full workspace → Open once. Remember only after successful launch. Use native transfer mode again if full fails; never force an incomplete review.</div>
+<div class="grid2" style="margin-top:3mm">
+<div class="card"><h3>Storage grants</h3><p>Revoking the OS folder grant stops import/save, not already-imported copies or paired link access. Remove link separately if needed.</p></div>
+<div class="card"><h3>Stay available</h3><p>Windows window-close keeps service active; Quit ends it. Android optional visible transfer notification depends on OS limits. Reopen both to retry supported work.</p></div>
+</div>
+<div class="evidence">
+<h3>Evidence &amp; next steps</h3>
+<p>R11 actual matched browser idle-pending traffic fell 45.5%; a real 200-receipt test verified all 201 final files and quiet/fast polling. R10 exact cloud UI220/advanced78, 42-minute scheduler and installed native backend28 checks passed (R10 visible emulator UI blocked). R10 and R11 high-history memory guards rejected; R12 skips exact unchanged receipt JSON while sending fresh metadata, with separate QA evidence. Full WebView, real SAF provider and physical Windows/ARM Android/Wi-Fi remain unverified; see exact release QC and DEVICE_VALIDATION.md.</p>
+<p style="margin-top:1.5mm">Pinned mutual TLS 1.3 protects peer transport; SHA-256 verifies content. Ordinary bytes on disk rely on OS protection. <a href="https://developer.android.com/training/data-storage/shared/documents-files">Android folder picker</a> · <a href="https://developer.android.com/develop/background-work/services/fgs/service-types#data-sync">Android transfer limits</a> · USER_GUIDE.md, SECURITY.md.</p>
+</div>
+<div class="foot"><span>OFFLINEBRIDGE &nbsp; / &nbsp; RETAIN CONTROL</span><span>05 / 05</span></div>
+</section>
+</body>
+</html>

@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en" data-theme="system">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f5f5ed" />
+    <meta
+      name="description"
+      content="Private file transfer and folder links on your own network."
+    />
+    <meta name="referrer" content="no-referrer" />
+    <link rel="icon" href="./mark.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./style.css" />
+    <title>OfflineBridge · Transfer desk</title>
+    <script src="./app.mjs" type="module"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="mast">
+      <div class="mast-inner">
+        <a class="brand" data-nav="desk" href="#desk" aria-label="OfflineBridge transfer desk"
+          ><img src="./mark.svg" width="36" height="36" alt="" /><span
+            >Offline<span class="brand-soft">Bridge</span></span
+          ></a
+        >
+        <nav id="nav" class="nav-main" aria-label="Workspace"></nav>
+        <button
+          type="button"
+          class="station"
+          id="settings"
+          aria-label="Preferences"
+          aria-keyshortcuts="Control+Alt+,"
+          title="This device and preferences"
+        >
+          <span data-ico="sliders"></span><span class="station-text">Preferences</span>
+        </button>
+      </div>
+    </header>
+    <div class="shell">
+      <div id="service-banner" role="status" aria-live="polite"></div>
+      <main id="main" tabindex="-1">
+        <p class="boot">
+          <span class="loader" aria-hidden="true"></span> Opening your local workspace…
+        </p>
+      </main>
+      <footer>
+        <span class="footer-lock" data-ico="lock"></span> Direct between your devices
+        <span class="footer-dot" aria-hidden="true">·</span> <span>No account needed</span
+        ><span id="footer-version"></span>
+      </footer>
+    </div>
+    <dialog id="dialog" aria-labelledby="dialog-title"><div id="dialog-content"></div></dialog>
+    <div id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+    <input
+      id="file-input"
+      class="visually-hidden"
+      type="file"
+      multiple
+      tabindex="-1"
+      aria-label="Choose files to send"
+    />
+    <input
+      id="folder-input"
+      class="visually-hidden"
+      type="file"
+      webkitdirectory
+      multiple
+      tabindex="-1"
+      aria-label="Choose a folder to send"
+    />
+    <input
+      id="qr-input"
+      class="visually-hidden"
+      type="file"
+      accept="image/*"
+      tabindex="-1"
+      aria-label="Choose a pairing QR code photo"
+    />
+    <input
+      id="qr-camera-input"
+      class="visually-hidden"
+      type="file"
+      accept="image/*"
+      capture="environment"
+      tabindex="-1"
+      aria-label="Take a pairing QR photo"
+    />
+    <noscript
+      ><p class="boot">
+        OfflineBridge needs JavaScript for its local interface. No scripts are loaded from the
+        internet.
+      </p></noscript
+    >
+  </body>
+</html>

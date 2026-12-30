@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">OfflineBridge</string>
+    <string name="background_channel">Active local transfers</string>
+    <string name="background_channel_description">Keeps authorized LAN transfers active when you leave the app.</string>
+    <string name="background_notification_title">OfflineBridge background mode</string>
+    <string name="background_notification_text">Local file transfers can continue while this mode is on.</string>
+    <string name="background_stop">Stop background mode</string>
+</resources>

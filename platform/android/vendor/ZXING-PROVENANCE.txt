@@ -1,0 +1,11 @@
+ZXing Core 3.5.3 — com.google.zxing:core:3.5.3
+Copyright (C) ZXing authors; Apache License, Version 2.0.
+Source tag: https://github.com/zxing/zxing/tree/zxing-3.5.3
+Artifact: https://repo.maven.apache.org/maven2/com/google/zxing/core/3.5.3/core-3.5.3.jar
+Mirror for byte-for-byte check: https://repo1.maven.org/maven2/com/google/zxing/core/3.5.3/core-3.5.3.jar
+Artifact size: 607650 bytes
+Artifact SHA-256: 8d8064c1636fdaef7189dd9055c7d59950a8940a12f2293956446ec3c109fd82
+Published artifact SHA-1: ca1349214a356cd7958651b2d5a0e1f3811a9c4b
+Original build verification: Maven detached PGP signature cryptographically valid against public key CE3285F320685193D11FEA01F6CE9695C9318406 (ZXing signer public key from Ubuntu keyserver; no independent trust certification asserted). Two official Maven Central host downloads byte-identical and published SHA-1 matched. Restored build fetched exactly the same SHA-256 after a cloud executor reset.
+Unmodified upstream license and notice from tag zxing-3.5.3 accompany source at ZXING-LICENSE.txt and ZXING-NOTICE.txt. The NOTICE includes broader upstream attributions conservatively.
+OfflineBridge uses the unmodified Java library only in Android for local decoding of explicitly selected QR images/photos. No runtime networking/download. The source-only distribution excludes the JAR; the build downloads the exact pinned artifact or accepts an offline pre-fetched identical copy.

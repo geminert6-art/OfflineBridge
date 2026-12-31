@@ -9,10 +9,12 @@ export function recoveryScope(id, local, grant) {
     throw Error('The local recovery selection ended. Choose the folder again.');
   return { recoveryId: id };
 }
-export function localRecoveryForm(android) {
+export function localRecoveryForm(mobile) {
   return (
     '<form id="local-recovery-form" class="form-stack">' +
-    (android
+    (mobile === 'ios'
+      ? '<p class="note"><strong>iOS private workspace</strong><br>Recover copies retained in the app’s private workspace. No access to another folder or peer is requested.</p>'
+      : mobile
       ? '<p class="note"><strong>Android private mirror</strong><br>Recover copies retained in the app’s private mirror. No access to another folder or peer is requested.</p>'
       : '<label class="field">Original folder<input id="recovery-root" required maxlength="4096" autocomplete="off" spellcheck="false" placeholder="Choose or enter the original folder"><small>Select the folder where OfflineBridge created the retained versions, not the application’s data folder.</small></label>' +
         btn(

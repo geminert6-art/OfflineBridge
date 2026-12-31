@@ -13,7 +13,7 @@ import {
   statusText,
   when,
 } from './ui.mjs';
-export function transferParts(t, { name, canExport, rate = '' } = {}) {
+export function transferParts(t, { name, canExport, canExportIOS, rate = '' } = {}) {
   const id = t.id,
     pg = progress(t),
     incoming = direction(t) === 'incoming',
@@ -36,6 +36,8 @@ export function transferParts(t, { name, canExport, rate = '' } = {}) {
     foot += btn('Review folder update', 'review-incoming', 'primary', 'review', idAttr(id));
   if (incoming && isDone(t.status) && !sync && canExport)
     foot += btn('Save to folder…', 'android-export', 'primary', 'folder');
+  if (incoming && isDone(t.status) && !sync && canExportIOS)
+    foot += btn('Open inbox in app…', 'ios-files', 'primary', 'folder', idAttr('inbox'));
   if (
     incoming &&
     (t.profileId || t.orphan) &&

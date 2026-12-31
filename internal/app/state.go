@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"sort"
 	"strings"
@@ -147,13 +148,21 @@ func (a *App) stateView(compact bool) map[string]any {
 	sort.Slice(jobs, func(i, j int) bool { return jobs[i].CreatedAt.After(jobs[j].CreatedAt) })
 	sort.Slice(history, func(i, j int) bool { return history[i].CreatedAt.After(history[j].CreatedAt) })
 	settings := a.disk.Settings
-	if a.cfg.Platform == "android" {
-		settings.ReceiveRoot = "Private Inbox (export using Android file picker)"
+	if mobileSandbox(a.cfg.Platform) {
+		if a.cfg.Platform == "android" {
+			settings.ReceiveRoot = "Private Inbox (export using Android file picker)"
+		} else {
+			settings.ReceiveRoot = "Private Inbox (export using Files)"
+		}
 	}
 	profiles := sortedProfiles(a.disk.Profiles)
-	if a.cfg.Platform == "android" {
+	if mobileSandbox(a.cfg.Platform) {
 		for i := range profiles {
-			profiles[i].Root = "Android private mirror"
+			if a.cfg.Platform == "android" {
+				profiles[i].Root = "Android private mirror"
+			} else {
+				profiles[i].Root = "Private sync folder"
+			}
 		}
 	}
 	var staged []Stage
@@ -172,7 +181,7 @@ func (a *App) stateView(compact bool) map[string]any {
 		"version": Version, "platform": a.cfg.Platform,
 		"self":  map[string]any{"id": a.id.Local().ID, "name": settings.DeviceName, "address": primary, "addresses": addresses, "status": "ready", "discoveryStatus": a.discoveryState},
 		"peers": known, "nearby": nearby, "pairRequests": requests, "offers": localOffers, "transfers": jobs, "history": history, "profiles": profiles, "settings": settings, "staged": staged, "stagedCount": stagedCount, "stagedBytes": stagedBytes, "stagedTruncated": compact && stagedCount > len(staged), "auto": auto,
-		"capabilities": map[string]any{"platform": a.cfg.Platform, "androidBridge": a.cfg.Platform == "android", "folderSync": true, "folderExclusions": true, "qr": true, "version": Version, "nativeFolderPicker": runtime.GOOS == "windows", "androidMirror": a.cfg.Platform == "android", "canQuit": a.cfg.Platform != "android", "sendLimit": true, "compactState": true, "stagedPaging": true, "backgroundSync": true, "localRecovery": true, "openInbox": runtime.GOOS == "windows"},
+		"capabilities": map[string]any{"platform": a.cfg.Platform, "androidBridge": a.cfg.Platform == "android", "folderSync": true, "folderExclusions": true, "qr": true, "version": Version, "nativeFolderPicker": !mobileSandbox(a.cfg.Platform) && (runtime.GOOS == "windows" || runtime.GOOS == "darwin"), "androidMirror": a.cfg.Platform == "android", "iosBridge": a.cfg.Platform == "ios", "iosMirror": a.cfg.Platform == "ios", "discoveryModeManualOnly": a.cfg.Platform == "ios", "canQuit": !mobileSandbox(a.cfg.Platform), "sendLimit": true, "compactState": true, "stagedPaging": true, "backgroundSync": true, "localRecovery": true, "openInbox": !mobileSandbox(a.cfg.Platform) && (runtime.GOOS == "windows" || runtime.GOOS == "darwin")},
 	}
 }
 
@@ -237,7 +246,7 @@ func (a *App) handleAction(w http.ResponseWriter, r *http.Request) {
 				allowed = true
 			}
 		}
-		if a.cfg.Platform == "android" && strings.HasPrefix(address, "127.") {
+		if mobileSandbox(a.cfg.Platform) && strings.HasPrefix(address, "127.") {
 			err = errors.New("Connect to Wi-Fi or a hotspot before creating an invitation")
 			break
 		}
@@ -431,14 +440,14 @@ func (a *App) handleAction(w http.ResponseWriter, r *http.Request) {
 	case "settings":
 		err = a.updateSettings(in)
 	case "quit":
-		if a.cfg.Platform == "android" {
-			err = errors.New("Close the Android app with its system control")
+		if mobileSandbox(a.cfg.Platform) {
+			err = errors.New("Close the app with its system control")
 		} else {
 			go func() { time.Sleep(100 * time.Millisecond); a.cancel() }()
 		}
 	case "chooseFolder":
-		if a.cfg.Platform == "android" {
-			err = errors.New("Use the Android system folder picker")
+		if mobileSandbox(a.cfg.Platform) {
+			err = errors.New("Use the system folder picker")
 			break
 		}
 		var path string
@@ -458,6 +467,20 @@ func (a *App) handleAction(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, out)
 }
 func chooseFolder(ctx context.Context) (string, error) {
+	if runtime.GOOS == "darwin" {
+		// Fixed script; never interpolate any user or peer input.
+		ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
+		defer cancel()
+		b, err := exec.CommandContext(ctx, "/usr/bin/osascript", "-e", `POSIX path of (choose folder with prompt "Choose an OfflineBridge folder")`).Output()
+		if err != nil {
+			return "", errors.New("folder selection cancelled or unavailable")
+		}
+		path := strings.TrimSuffix(string(b), "\n")
+		if !filepath.IsAbs(path) {
+			return "", errors.New("absolute folder selection required")
+		}
+		return canonicalRoot(path)
+	}
 	if runtime.GOOS != "windows" {
 		return "", errors.New("enter the absolute path of your selected folder")
 	}
@@ -506,7 +529,7 @@ func (a *App) updateSettings(in actionInput) error {
 		}
 		next.SendLimitKiB = v
 	}
-	if in.ReceiveRoot != nil && a.cfg.Platform != "android" {
+	if in.ReceiveRoot != nil && !mobileSandbox(a.cfg.Platform) {
 		root, err := canonicalRoot(*in.ReceiveRoot)
 		if err != nil {
 			return err

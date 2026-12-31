@@ -52,7 +52,7 @@ func (s *syncIdleState) forget(id string) {
 func (s *syncIdleState) invalidatePair(id string) { s.Lock(); delete(s.pairs, id); s.Unlock() }
 
 func idleFullInterval(platform string) time.Duration {
-	if platform == "android" {
+	if mobileSandbox(platform) {
 		return 30 * time.Minute
 	}
 	return 15 * time.Minute

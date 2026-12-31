@@ -478,19 +478,28 @@ func TestSenderQueuePerPeerAndCancel(t *testing.T) {
 		aa.action(map[string]any{"action": "send", "peerId": b.id.Local().ID, "files": []string{s.ID}}, &j)
 		ids = append(ids, j.ID)
 	}
-	waitFor(t, 5*time.Second, func() bool { return len(b.rx.List()) == 2 }, "two admitted per-peer jobs")
-	a.mu.Lock()
-	q := 0
-	for _, j := range a.disk.Jobs {
-		if j.Status == "queued" {
-			q++
+	// The receiver persists its offer before its HTTP response can make the
+	// sender transition from queued to waiting. Observe both sides, not that
+	// harmless intermediate state. Still reject any oversubscription immediately.
+	waitFor(t, 5*time.Second, func() bool {
+		offered := len(b.rx.List())
+		a.mu.Lock()
+		queued, waiting := 0, 0
+		for _, j := range a.disk.Jobs {
+			switch j.Status {
+			case "queued":
+				queued++
+			case "waiting":
+				waiting++
+			}
 		}
-	}
-	running := len(a.running)
-	a.mu.Unlock()
-	if q != 2 || running != 2 {
-		t.Fatalf("unexpected scheduling queued=%d running=%d", q, running)
-	}
+		running := len(a.running)
+		a.mu.Unlock()
+		if offered > 2 || running > 2 {
+			t.Fatalf("per-peer admission limit exceeded: offers=%d running=%d", offered, running)
+		}
+		return offered == 2 && running == 2 && queued == 2 && waiting == 2
+	}, "two offers acknowledged by the sender and two still queued")
 	aa.action(map[string]any{"action": "cancel", "id": ids[0]}, nil)
 	waitFor(t, 5*time.Second, func() bool { return len(b.rx.List()) >= 3 }, "third job advances")
 	j, _, _ := a.getJob(ids[0])

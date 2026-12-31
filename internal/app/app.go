@@ -197,6 +197,11 @@ func Start(cfg Config) (*App, error) {
 	if cfg.Platform == "" {
 		cfg.Platform = runtime.GOOS
 	}
+	// The shipped iOS target does not request the restricted raw multicast
+	// entitlement. Unicast LAN invitations still work after local network consent.
+	if cfg.Platform == "ios" {
+		cfg.DisableDiscovery = true
+	}
 	if cfg.Name == "" {
 		cfg.Name = "OfflineBridge device"
 		if h, e := os.Hostname(); e == nil && h != "" && len(h) < 100 {
@@ -210,6 +215,15 @@ func Start(cfg Config) (*App, error) {
 	cfg.StateDir, err = filepath.Abs(cfg.StateDir)
 	if err != nil {
 		return nil, err
+	}
+	if cfg.Platform == "ios" {
+		// Only native Files pickers handle external URLs. The engine has no
+		// permission to receive into, expose or link an arbitrary user tree.
+		inbox, mirror := filepath.Join(cfg.StateDir, "Inbox"), filepath.Join(cfg.StateDir, "AppleSync")
+		if (cfg.ReceiveRoot != "" && cfg.ReceiveRoot != inbox) || (cfg.SyncRoot != "" && cfg.SyncRoot != mirror) {
+			return nil, errors.New("iOS requires its private Inbox and AppleSync directories")
+		}
+		cfg.ReceiveRoot, cfg.SyncRoot = inbox, mirror
 	}
 	if cfg.ReceiveRoot == "" {
 		cfg.ReceiveRoot = filepath.Join(cfg.StateDir, "Inbox")
@@ -264,14 +278,8 @@ func Start(cfg Config) (*App, error) {
 		cancel()
 		return nil, fmt.Errorf("recover private staging: %w", err)
 	}
-	if cfg.Platform == "android" {
-		a.disk.Settings.ReceiveRoot = cfg.ReceiveRoot
-		for id, p := range a.disk.Profiles {
-			if cfg.SyncRoot == "" || filepath.Clean(p.Root) != filepath.Clean(cfg.SyncRoot) {
-				p.Enabled = false
-				a.disk.Profiles[id] = p
-			}
-		}
+	if mobileSandbox(cfg.Platform) {
+		a.constrainMobileRoots()
 	}
 	if cfg.DisableDiscovery {
 		a.disk.Settings.Discovery = false
@@ -494,7 +502,7 @@ func (a *App) addresses() []string {
 		addresses = append(addresses, net.JoinHostPort(ip, fmt.Sprint(a.lanPort)))
 	}
 	a.nativeAddrMu.RUnlock()
-	if a.cfg.Platform != "android" {
+	if !mobileSandbox(a.cfg.Platform) {
 		interfaces, _ := net.Interfaces()
 		for _, iface := range interfaces {
 			if iface.Flags&net.FlagUp == 0 || iface.Flags&net.FlagLoopback != 0 {
@@ -782,7 +790,7 @@ func (a *App) handleLocal(w http.ResponseWriter, r *http.Request) {
 // Done closes when the user asks the desktop application to stop or the app closes.
 func (a *App) Done() <-chan struct{} { return a.ctx.Done() }
 func (a *App) BeginNativeMirrorOperation() error {
-	if a.cfg.Platform != "android" {
+	if !mobileSandbox(a.cfg.Platform) {
 		return errors.New("native mirror unavailable")
 	}
 	a.mirrorMu.Lock()
@@ -802,10 +810,11 @@ func (a *App) EndNativeMirrorOperation() {
 	}
 }
 
-// SetNativeAddresses supplements Android's restricted Go interface enumeration.
+// SetNativeAddresses supplies local Wi-Fi/Ethernet hints from the authenticated
+// native wrapper. Do not advertise VPN or cellular addresses by generic enumeration.
 // Only private, non-loopback IPv4 LAN addresses are accepted; no remote hostname.
 func (a *App) SetNativeAddresses(ips []string) {
-	if a.cfg.Platform != "android" {
+	if !mobileSandbox(a.cfg.Platform) {
 		return
 	}
 	filtered := []string{}

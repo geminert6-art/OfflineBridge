@@ -53,21 +53,6 @@ func canonicalRoot(path string) (string, error) {
 	return root, nil
 }
 
-// All callers use this relation to *exclude* a protected overlap. If an
-// existing directory cannot be identified, never treat it as outside.
-func inside(root, path string) bool {
-	root, err := directoryComparisonName(root)
-	if err != nil {
-		return true
-	}
-	path, err = directoryComparisonName(path)
-	if err != nil {
-		return true
-	}
-	r, err := filepath.Rel(root, path)
-	return err == nil && r != ".." && !strings.HasPrefix(r, ".."+string(os.PathSeparator)) && !filepath.IsAbs(r)
-}
-
 func (a *App) addProfile(peer, name, root string, exclusions ...[]string) (Profile, error) {
 	a.syncGate.Lock()
 	defer a.syncGate.Unlock()
@@ -92,10 +77,10 @@ func (a *App) addProfile(peer, name, root string, exclusions ...[]string) (Profi
 	if e != nil {
 		return Profile{}, e
 	}
-	if a.cfg.Platform == "android" {
+	if mobileSandbox(a.cfg.Platform) {
 		root = a.cfg.SyncRoot
 		if root == "" {
-			return Profile{}, errors.New("Android sync mirror not authorized")
+			return Profile{}, errors.New("private sync folder not authorized")
 		}
 	}
 	root, err := canonicalRoot(root)
@@ -103,7 +88,7 @@ func (a *App) addProfile(peer, name, root string, exclusions ...[]string) (Profi
 		return Profile{}, err
 	}
 	// Never share app credentials/state, Inbox, staging or ancestor directory.
-	if a.cfg.Platform != "android" && (inside(a.cfg.StateDir, root) || inside(root, a.cfg.StateDir)) {
+	if !mobileSandbox(a.cfg.Platform) && (inside(a.cfg.StateDir, root) || inside(root, a.cfg.StateDir)) {
 		return Profile{}, errors.New("select a folder outside OfflineBridge application data")
 	}
 	a.mu.Lock()
@@ -115,7 +100,7 @@ func (a *App) addProfile(peer, name, root string, exclusions ...[]string) (Profi
 		if p.PeerID == peer && strings.EqualFold(p.Name, name) {
 			return Profile{}, errors.New("a profile with that name already exists for this device")
 		}
-		if a.cfg.Platform == "android" || inside(p.Root, root) || inside(root, p.Root) {
+		if mobileSandbox(a.cfg.Platform) || inside(p.Root, root) || inside(root, p.Root) {
 			return Profile{}, errors.New("sync folders may not overlap")
 		}
 	}

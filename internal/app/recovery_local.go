@@ -42,20 +42,20 @@ func (a *App) startLocalRecovery(path string) (localRecoveryGrant, error) {
 	var out localRecoveryGrant
 	a.syncGate.RLock()
 	defer a.syncGate.RUnlock()
-	if a.cfg.Platform == "android" {
+	if mobileSandbox(a.cfg.Platform) {
 		if path != "" {
-			return out, errors.New("Android recovery uses only the authorized private mirror")
+			return out, errors.New("Mobile recovery uses only the authorized private mirror")
 		}
 		path = a.cfg.SyncRoot
 		if path == "" {
-			return out, errors.New("Android private mirror is unavailable")
+			return out, errors.New("private sync folder is unavailable")
 		}
 	}
 	root, e := canonicalRoot(path)
 	if e != nil {
 		return out, e
 	}
-	if a.cfg.Platform != "android" && (inside(a.cfg.StateDir, root) || inside(root, a.cfg.StateDir)) {
+	if !mobileSandbox(a.cfg.Platform) && (inside(a.cfg.StateDir, root) || inside(root, a.cfg.StateDir)) {
 		return out, errors.New("select the original versioned folder outside application data")
 	}
 	rootID, e := syncplan.DirectoryIdentity(root)

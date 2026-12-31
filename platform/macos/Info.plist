@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleDevelopmentRegion</key><string>en</string>
+<key>CFBundleDisplayName</key><string>OfflineBridge</string>
+<key>CFBundleExecutable</key><string>OfflineBridge</string>
+<key>CFBundleIdentifier</key><string>art.geminert6.offlinebridge.mac</string>
+<key>CFBundleIconFile</key><string>OfflineBridge.icns</string>
+<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+<key>CFBundleName</key><string>OfflineBridge</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>1.0.0</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
+<key>LSMinimumSystemVersion</key><string>13.0</string>
+<key>LSMultipleInstancesProhibited</key><true/>
+<key>NSHighResolutionCapable</key><true/>
+<key>NSLocalNetworkUsageDescription</key><string>OfflineBridge uses your local network to pair with devices you approve and transfer files directly between them.</string>
+<key>NSDownloadsFolderUsageDescription</key><string>OfflineBridge saves files you approve to your OfflineBridge Inbox in Downloads, unless you choose another folder.</string>
+<key>NSDocumentsFolderUsageDescription</key><string>OfflineBridge accesses folders you choose for transfers or folder links.</string>
+<key>NSDesktopFolderUsageDescription</key><string>OfflineBridge accesses Desktop files and folders you choose for transfers or folder links.</string>
+<key>NSAppTransportSecurity</key><dict><key>NSExceptionDomains</key><dict><key>127.0.0.1</key><dict><key>NSExceptionAllowsInsecureHTTPLoads</key><true/></dict></dict></dict>
+</dict></plist>

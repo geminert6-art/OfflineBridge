@@ -4,7 +4,7 @@
 
 OfflineBridge is an account-free, local-network file transfer and folder reconciliation workspace for Windows and Android. Connect over your home Wi-Fi or a phone hotspot without internet. Pair devices intentionally, approve incoming files, resume interrupted transfers, and review what changed before synchronizing a selected folder.
 
-> **Release candidate:** open source and designed to be tested on real hardware before depending on it for important files. See [release notes](RELEASE_NOTES.md) and [security model](docs/SECURITY.md). Do not use any release candidate as the sole copy of irreplaceable files.
+> **Release candidate:** open source and designed to be tested on real hardware before depending on it for important files. See [release notes](RELEASE_NOTES.md) and [security model](docs/SECURITY.md). Do not use any release candidate as the sole copy of irreplaceable files. Development support for macOS and iOS is described in the [Apple guide](docs/APPLE.md). Existing Windows and Android release binaries are unchanged; Apple distribution and physical-device validation are separate gates.
 
 ## A look at OfflineBridge
 
@@ -43,8 +43,9 @@ For detailed workflows and troubleshooting see the [User guide](docs/USER_GUIDE.
 - `internal/syncplan`: safe snapshots, common-baseline reconciler and versioned apply/recovery.
 - `internal/app`: loopback-only application UI, authenticated LAN protocol, orchestration.
 - `web`: offline shared responsive UI; no external web requests.
-- `cmd/offlinebridge`: Windows and local Linux desktop launcher.
+- `cmd/offlinebridge`: Windows and macOS desktop launcher, with Linux kept as a developer/test host.
 - `mobile` / `platform/android`: Go mobile binding, native transfer workspace (default), optional hardened WebView, Android Keystore and scoped storage.
+- `platform/macos` / `platform/ios`: native Apple app shells with the same authenticated local workspace and platform-appropriate file access.
 - `tools`: reproducible toolchain, platform builds, source packaging, artifact verification.
 - `qa`: independent gate, fixtures, regression and packaging evidence.
 
@@ -59,7 +60,7 @@ go vet ./...
 go build ./cmd/offlinebridge
 ```
 
-The pinned mobile binder and toolchain downloads need internet during **build**, not during application use. Build the Windows and Android packages with `tools/build-windows.sh` and `tools/build-android.sh` after configuring the tooling. Never distribute development signing keys, runtime identities, private state directories, or live pairing invitations.
+The pinned mobile binder and toolchain downloads need internet during **build**, not during application use. Build the Windows and Android packages with `tools/build-windows.sh` and `tools/build-android.sh` after configuring the tooling. Apple builds require macOS and Xcode; see [Apple build instructions](tools/APPLE_BUILD.md). Never distribute development signing keys, runtime identities, private state directories, or live pairing invitations.
 
 ## License & contribution
 

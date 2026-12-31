@@ -6,6 +6,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"golang.org/x/text/unicode/norm"
 )
 
 // ValidatePath applies the cross-platform path policy equally to remote and
@@ -68,6 +70,17 @@ func validHash(h string) bool {
 // fold uses the canonical member of the Unicode simple-fold orbit. Lowercase
 // alone misses collisions (e.g. Greek final sigma and Kelvin sign).
 func fold(s string) string {
+	// Normalise before AND after folding (case mapping may change composition).
+	return norm.NFC.String(simpleFold(norm.NFC.String(s)))
+}
+
+// PortableNameKey returns a case- and normalization-insensitive comparison
+// key for directory entries. Never use it to rewrite a filename or as a path.
+func PortableNameKey(name string) string { return fold(name) }
+
+// Keep the v1 on-wire exclusion digest stable for older peers, including paths
+// originally sent decomposed. This helper alone must not authorize access.
+func simpleFold(s string) string {
 	return strings.Map(func(c rune) rune {
 		min := c
 		for next := unicode.SimpleFold(c); next != c; next = unicode.SimpleFold(next) {

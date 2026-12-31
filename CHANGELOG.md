@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased Apple platform development
+
+- Add macOS and iOS app shells using the existing local-first transfer and
+  reviewed folder reconciliation engine. Keep the visual workspace shared.
+- Provide iOS foreground transfer, manual invitations and explicit Files
+  import/export into private app storage; do not require raw broadcast or an
+  always-on daemon on iOS.
+- Add native Apple build and regression-test jobs. A development build is not
+  a signed, notarized, store-approved or device-certified release.
+
 ## Unreleased Windows filesystem compatibility fix
 
 - Handle legitimate Windows short (8.3) directory names without treating name

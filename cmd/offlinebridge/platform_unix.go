@@ -1,4 +1,4 @@
-//go:build !windows
+//go:build !windows && (!darwin || ios)
 
 package main
 
@@ -8,7 +8,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"syscall"
 )
 
@@ -57,6 +56,7 @@ func ownerIsSelf(i os.FileInfo) bool {
 	s, ok := i.Sys().(*syscall.Stat_t)
 	return ok && uint64(s.Uid) == uint64(os.Getuid())
 }
+
 func preparePrivateDir(dir string) error {
 	if e := os.MkdirAll(dir, 0700); e != nil {
 		return e
@@ -124,11 +124,7 @@ func openUI(s string) error {
 	if !validUIURL(s) {
 		return errors.New("invalid local launch address")
 	}
-	app := "xdg-open"
-	if runtime.GOOS == "darwin" {
-		app = "open"
-	}
-	cmd := exec.Command(app, s)
+	cmd := exec.Command("xdg-open", s)
 	if e := cmd.Start(); e != nil {
 		return e
 	}

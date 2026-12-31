@@ -197,8 +197,8 @@ func (a *App) clearHistory() (int, error) {
 	return len(old), nil
 }
 func (a *App) openInbox() error {
-	if runtime.GOOS != "windows" {
-		return errors.New("native Inbox opening is only available on Windows")
+	if mobileSandbox(a.cfg.Platform) || (runtime.GOOS != "windows" && runtime.GOOS != "darwin") {
+		return errors.New("native Inbox opening is unavailable on this platform")
 	}
 	a.mu.Lock()
 	path := a.disk.Settings.ReceiveRoot
@@ -208,7 +208,12 @@ func (a *App) openInbox() error {
 		return err
 	}
 	// Explorer receives one filesystem-directory argument, not a shell string.
-	cmd := exec.Command("explorer.exe", root)
+	var cmd *exec.Cmd
+	if runtime.GOOS == "darwin" {
+		cmd = exec.Command("/usr/bin/open", "--", root)
+	} else {
+		cmd = exec.Command("explorer.exe", root)
+	}
 	if err = cmd.Start(); err != nil {
 		return err
 	}

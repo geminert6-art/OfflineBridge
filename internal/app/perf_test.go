@@ -478,19 +478,28 @@ func TestSenderQueuePerPeerAndCancel(t *testing.T) {
 		aa.action(map[string]any{"action": "send", "peerId": b.id.Local().ID, "files": []string{s.ID}}, &j)
 		ids = append(ids, j.ID)
 	}
-	waitFor(t, 5*time.Second, func() bool { return len(b.rx.List()) == 2 }, "two admitted per-peer jobs")
-	a.mu.Lock()
-	q := 0
-	for _, j := range a.disk.Jobs {
-		if j.Status == "queued" {
-			q++
+	// The receiver persists its offer before its HTTP response can make the
+	// sender transition from queued to waiting. Observe both sides, not that
+	// harmless intermediate state. Still reject any oversubscription immediately.
+	waitFor(t, 5*time.Second, func() bool {
+		offered := len(b.rx.List())
+		a.mu.Lock()
+		queued, waiting := 0, 0
+		for _, j := range a.disk.Jobs {
+			switch j.Status {
+			case "queued":
+				queued++
+			case "waiting":
+				waiting++
+			}
 		}
-	}
-	running := len(a.running)
-	a.mu.Unlock()
-	if q != 2 || running != 2 {
-		t.Fatalf("unexpected scheduling queued=%d running=%d", q, running)
-	}
+		running := len(a.running)
+		a.mu.Unlock()
+		if offered > 2 || running > 2 {
+			t.Fatalf("per-peer admission limit exceeded: offers=%d running=%d", offered, running)
+		}
+		return offered == 2 && running == 2 && queued == 2 && waiting == 2
+	}, "two offers acknowledged by the sender and two still queued")
 	aa.action(map[string]any{"action": "cancel", "id": ids[0]}, nil)
 	waitFor(t, 5*time.Second, func() bool { return len(b.rx.List()) >= 3 }, "third job advances")
 	j, _, _ := a.getJob(ids[0])
@@ -636,7 +645,17 @@ func TestSenderCompactPendingNeverImpliedApproval(t *testing.T) {
 	pairApps(t, a, b, aa, bb)
 	var compact atomic.Int64
 	var bad atomic.Bool
+	var approvalStarted, earlyData atomic.Bool
+	var staged []Stage
 	addr, count := countedPeerServer(t, b, func(w http.ResponseWriter, q *http.Request) bool {
+		if (q.Method == "PUT" && strings.HasSuffix(q.URL.Path, "/chunk")) ||
+			(q.Method == "POST" && strings.HasSuffix(q.URL.Path, "/finish")) {
+			offerID, _, _ := strings.Cut(strings.TrimPrefix(q.URL.Path, "/v1/offer/"), "/")
+			receipt, exists := b.rx.Get(offerID)
+			if !approvalStarted.Load() || !exists || receipt.Status != transfer.StatusApproved && receipt.Status != transfer.StatusCompleted {
+				earlyData.Store(true)
+			}
+		}
 		if q.Method != "GET" || q.URL.Query().Get("wait") != "pending" {
 			return false
 		}
@@ -661,24 +680,89 @@ func TestSenderCompactPendingNeverImpliedApproval(t *testing.T) {
 	for i := 0; i < 32; i++ {
 		st := aa.stage(fmt.Sprintf("report/%02d-%s.txt", i, strings.Repeat("a", 70)), []byte("a"))
 		ids = append(ids, st.ID)
+		staged = append(staged, st)
 	}
 	j, e := a.newSend(b.id.Local().ID, ids, "", "", nil)
 	if e != nil {
 		t.Fatal(e)
 	}
 	waitFor(t, 5*time.Second, func() bool { return compact.Load() >= 2 }, "two sub-200-byte verified still-pending replies")
-	if bad.Load() || count.chunks.Load() != 0 {
-		t.Fatalf("conditional preview transmitted bytes or disclosed manifest: bad=%v chunks=%d", bad.Load(), count.chunks.Load())
+	if bad.Load() || earlyData.Load() || count.chunks.Load() != 0 || count.finishes.Load() != 0 {
+		t.Fatalf("conditional preview transmitted bytes or disclosed manifest: bad=%v early=%v chunks=%d finishes=%d", bad.Load(), earlyData.Load(), count.chunks.Load(), count.finishes.Load())
 	}
-	os := b.rx.List()
-	if len(os) != 1 {
-		t.Fatal("duplicate offers")
+	offers := b.rx.List()
+	if len(offers) != 1 || offers[0].Status != transfer.StatusPending {
+		t.Fatal("receiver should have exactly one unapproved offer")
 	}
-	bb.action(map[string]any{"action": "accept", "id": os[0].ID}, nil)
-	waitFor(t, 9*time.Second, func() bool { x, _, _ := a.getJob(j.ID); return x.Status == "completed" }, "full authorized transition and final confirmation")
-	if count.chunks.Load() != 32 {
-		t.Fatal("missing files after approval")
+	offerID := offers[0].ID
+	for _, st := range staged {
+		if p := offers[0].Progress[st.Path]; p.Offset != 0 || p.Done {
+			t.Fatal("receiver recorded data before approval")
+		}
+		if _, err := os.Lstat(filepath.Join(b.cfg.ReceiveRoot, filepath.FromSlash(st.Path))); !os.IsNotExist(err) {
+			t.Fatal("receiver published a file before approval", err)
+		}
 	}
+	approvalStarted.Store(true)
+	bb.action(map[string]any{"action": "accept", "id": offerID}, nil)
+
+	// This is an approval/integrity test, not the throughput benchmark:
+	// the 32 files each require durable offset, publication intent and
+	// receipt commits, plus their data/parent-directory syncs. The old 9s
+	// total was unreliable on native Intel macOS CI. Bound the complete
+	// approved transfer and also fail a stalled transfer
+	// after 12s without newly committed receiver progress.
+	approvedAt := time.Now()
+	deadline := approvedAt.Add(45 * time.Second)
+	lastAdvance := approvedAt
+	var highWater int64
+	for {
+		x, _, exists := a.getJob(j.ID)
+		rec, found := b.rx.Get(offerID)
+		var committedBytes int64
+		var finalized int
+		for _, p := range rec.Progress {
+			committedBytes += p.Offset
+			if p.Done {
+				finalized++
+			}
+		}
+		progress := committedBytes + int64(finalized)
+		if progress > highWater {
+			highWater = progress
+			lastAdvance = time.Now()
+		}
+		if bad.Load() || earlyData.Load() || progress < highWater ||
+			count.chunks.Load() > int64(len(staged)) || count.finishes.Load() > int64(len(staged)) {
+			t.Fatalf("approval/transfer invariant violated: bad=%v early=%v bytes=%d finalized=%d chunks=%d finishes=%d", bad.Load(), earlyData.Load(), committedBytes, finalized, count.chunks.Load(), count.finishes.Load())
+		}
+		if !found || !exists || x.Status == "paused" || x.Status == "cancelled" || x.Status == "rejected" ||
+			rec.Status == transfer.StatusCancelled || rec.Status == transfer.StatusRejected {
+			t.Fatalf("approved transfer failed: sender=%q error=%q receiver=%q bytes=%d finalized=%d chunks=%d finishes=%d", x.Status, x.Error, rec.Status, committedBytes, finalized, count.chunks.Load(), count.finishes.Load())
+		}
+		if x.Status == "completed" {
+			if rec.Status != transfer.StatusCompleted || finalized != len(staged) || committedBytes != int64(len(staged)) {
+				t.Fatalf("false completion: receiver=%q bytes=%d finalized=%d", rec.Status, committedBytes, finalized)
+			}
+			for _, st := range staged {
+				sp, rp := x.Progress[st.Path], rec.Progress[st.Path]
+				if !sp.Done || !rp.Done || sp.Offset != st.Size || rp.Offset != st.Size || rp.PublishedPath != st.Path {
+					t.Fatalf("missing or incorrect authoritative receipt for %q", st.Path)
+				}
+				independentFileHash(t, filepath.Join(b.cfg.ReceiveRoot, filepath.FromSlash(st.Path)), st)
+			}
+			break
+		}
+		now := time.Now()
+		if !now.Before(deadline) || now.Sub(lastAdvance) >= 12*time.Second {
+			t.Fatalf("approved transfer did not progress and confirm: elapsed=%v idle=%v sender=%q error=%q receiver=%q bytes=%d finalized=%d chunks=%d finishes=%d gets=%d", now.Sub(approvedAt), now.Sub(lastAdvance), x.Status, x.Error, rec.Status, committedBytes, finalized, count.chunks.Load(), count.finishes.Load(), count.gets.Load())
+		}
+		time.Sleep(30 * time.Millisecond)
+	}
+	if bad.Load() || earlyData.Load() || count.chunks.Load() != int64(len(staged)) || count.finishes.Load() != int64(len(staged)) || len(b.rx.List()) != 1 {
+		t.Fatalf("missing, unapproved or duplicate file requests: bad=%v early=%v chunks=%d finishes=%d", bad.Load(), earlyData.Load(), count.chunks.Load(), count.finishes.Load())
+	}
+	t.Logf("all %d individually durable files confirmed after approval in %v", len(staged), time.Since(approvedAt))
 }
 
 func TestSenderExactAncestorsAndLegacyPause(t *testing.T) {

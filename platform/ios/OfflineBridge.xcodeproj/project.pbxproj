@@ -1,0 +1,512 @@
+// !$*UTF8*$!
+{
+archiveVersion = 1;
+classes = {
+};
+objectVersion = 56;
+objects = {
+7B20DC753B449E15F37F55EB = {
+isa = PBXFileReference;
+lastKnownFileType = sourcecode.swift;
+path = App.swift;
+sourceTree = "<group>";
+};
+C894B1C9561FBBFE224D9A4C = {
+isa = PBXFileReference;
+lastKnownFileType = sourcecode.swift;
+path = LocalOrigin.swift;
+sourceTree = "<group>";
+};
+488D9A99A019B8E52C97786A = {
+isa = PBXFileReference;
+lastKnownFileType = sourcecode.swift;
+path = SecretBox.swift;
+sourceTree = "<group>";
+};
+394ACF1CD1F0EB74D0685B07 = {
+isa = PBXFileReference;
+lastKnownFileType = sourcecode.swift;
+path = SandboxFiles.swift;
+sourceTree = "<group>";
+};
+A90DC6AC021289EF0C9AB020 = {
+isa = PBXFileReference;
+lastKnownFileType = sourcecode.c.objc;
+path = EngineBridge.m;
+sourceTree = "<group>";
+};
+5C71AAB6EB501B83722840B4 = {
+isa = PBXFileReference;
+lastKnownFileType = sourcecode.c.h;
+path = EngineBridge.h;
+sourceTree = "<group>";
+};
+70157C823D7A2468A837383F = {
+isa = PBXFileReference;
+lastKnownFileType = folder.assetcatalog;
+path = Assets.xcassets;
+sourceTree = "<group>";
+};
+F52DE4EC83C119367EEA0EE0 = {
+isa = PBXFileReference;
+lastKnownFileType = text.xml;
+path = PrivacyInfo.xcprivacy;
+sourceTree = "<group>";
+};
+0FEB9DF182343DF3C2BD06FB = {
+isa = PBXFileReference;
+lastKnownFileType = text.plist.xml;
+path = Info.plist;
+sourceTree = "<group>";
+};
+88AF7C17C088DA0A00E06E69 = {
+isa = PBXFileReference;
+lastKnownFileType = sourcecode.swift;
+path = AppleRuntimeTests.swift;
+sourceTree = "<group>";
+};
+08EC909955C34641999E164D = {
+isa = PBXFileReference;
+lastKnownFileType = sourcecode.swift;
+path = DeskUITests.swift;
+sourceTree = "<group>";
+};
+E1E1741329C57F59F9A3D8EF = {
+isa = PBXFileReference;
+lastKnownFileType = text;
+path = "../../LICENSE";
+sourceTree = "<group>";
+};
+D2BB6BFB3342834FE9EFEF8B = {
+isa = PBXFileReference;
+lastKnownFileType = text;
+path = "../../NOTICE";
+sourceTree = "<group>";
+};
+8DA2C73BE73AAB031169C8DF = {
+isa = PBXFileReference;
+lastKnownFileType = text;
+path = "../../THIRD_PARTY_NOTICES.txt";
+sourceTree = "<group>";
+};
+9E28063E5DC96D6C7C494804 = {
+isa = PBXFileReference;
+lastKnownFileType = wrapper.xcframework;
+name = Mobile.xcframework;
+path = "../../artifacts/Apple/Mobile.xcframework";
+sourceTree = SOURCE_ROOT;
+};
+4C276D6A435C69187D0AB1CD = {
+isa = PBXFileReference;
+explicitFileType = wrapper.application;
+includeInIndex = 0;
+path = OfflineBridge.app;
+sourceTree = BUILT_PRODUCTS_DIR;
+};
+01CD1A0CE027AFCF2B4B01AF = {
+isa = PBXFileReference;
+explicitFileType = wrapper.cfbundle;
+includeInIndex = 0;
+path = OfflineBridgeTests.xctest;
+sourceTree = BUILT_PRODUCTS_DIR;
+};
+68D80FC0AE7DE18F854E8606 = {
+isa = PBXFileReference;
+explicitFileType = wrapper.cfbundle;
+includeInIndex = 0;
+path = OfflineBridgeUITests.xctest;
+sourceTree = BUILT_PRODUCTS_DIR;
+};
+465B2B3CD397F1BCDA49D648 = {
+isa = PBXGroup;
+children = (7B20DC753B449E15F37F55EB,C894B1C9561FBBFE224D9A4C,488D9A99A019B8E52C97786A,394ACF1CD1F0EB74D0685B07,A90DC6AC021289EF0C9AB020,5C71AAB6EB501B83722840B4,70157C823D7A2468A837383F,F52DE4EC83C119367EEA0EE0,0FEB9DF182343DF3C2BD06FB,);
+path = OfflineBridge;
+sourceTree = "<group>";
+};
+AEFBE35241C66B6E678C0B3B = {
+isa = PBXGroup;
+children = (88AF7C17C088DA0A00E06E69,);
+path = OfflineBridgeTests;
+sourceTree = "<group>";
+};
+573BC63EB6D26EDE14171465 = {
+isa = PBXGroup;
+children = (08EC909955C34641999E164D,);
+path = OfflineBridgeUITests;
+sourceTree = "<group>";
+};
+915275CF5957003D30F8D36D = {
+isa = PBXGroup;
+children = (E1E1741329C57F59F9A3D8EF,D2BB6BFB3342834FE9EFEF8B,8DA2C73BE73AAB031169C8DF,);
+name = Notices;
+sourceTree = "<group>";
+};
+2C5A3E4D1F99664B39A6C4FE = {
+isa = PBXGroup;
+children = (4C276D6A435C69187D0AB1CD,01CD1A0CE027AFCF2B4B01AF,68D80FC0AE7DE18F854E8606,);
+name = Products;
+sourceTree = "<group>";
+};
+F48D5D087A33A056E497B788 = {
+isa = PBXGroup;
+children = (465B2B3CD397F1BCDA49D648,AEFBE35241C66B6E678C0B3B,573BC63EB6D26EDE14171465,915275CF5957003D30F8D36D,9E28063E5DC96D6C7C494804,2C5A3E4D1F99664B39A6C4FE,);
+sourceTree = "<group>";
+};
+2650BAD2E660F55C6B4E650E = {
+isa = PBXBuildFile;
+fileRef = 7B20DC753B449E15F37F55EB;
+};
+748B8ED68843E09AA2D717F9 = {
+isa = PBXBuildFile;
+fileRef = C894B1C9561FBBFE224D9A4C;
+};
+E8EC4FCBD3931B767E6FB25E = {
+isa = PBXBuildFile;
+fileRef = 488D9A99A019B8E52C97786A;
+};
+5329FEC136A9D61CCAC3089F = {
+isa = PBXBuildFile;
+fileRef = 394ACF1CD1F0EB74D0685B07;
+};
+48A5C347E7DC06BFC7537923 = {
+isa = PBXBuildFile;
+fileRef = A90DC6AC021289EF0C9AB020;
+};
+FC8383139079809AC4B5215C = {
+isa = PBXSourcesBuildPhase;
+buildActionMask = 2147483647;
+files = (2650BAD2E660F55C6B4E650E,748B8ED68843E09AA2D717F9,E8EC4FCBD3931B767E6FB25E,5329FEC136A9D61CCAC3089F,48A5C347E7DC06BFC7537923,);
+runOnlyForDeploymentPostprocessing = 0;
+};
+0E0AB0DE94830BEEAFA513B6 = {
+isa = PBXBuildFile;
+fileRef = 9E28063E5DC96D6C7C494804;
+};
+D5A33B22A9B7AD9B80BCBD2B = {
+isa = PBXFrameworksBuildPhase;
+buildActionMask = 2147483647;
+files = (0E0AB0DE94830BEEAFA513B6,);
+runOnlyForDeploymentPostprocessing = 0;
+};
+FACFB1A51735FC0FCB1C1BF0 = {
+isa = PBXBuildFile;
+fileRef = 70157C823D7A2468A837383F;
+};
+4BC245CC3436ECB9B0BC92F1 = {
+isa = PBXBuildFile;
+fileRef = F52DE4EC83C119367EEA0EE0;
+};
+B7B8572A9538AA96BF9B33BB = {
+isa = PBXBuildFile;
+fileRef = E1E1741329C57F59F9A3D8EF;
+};
+38D14860C98FE75FC862D963 = {
+isa = PBXBuildFile;
+fileRef = D2BB6BFB3342834FE9EFEF8B;
+};
+0EFB15120EB4EDB51BA06C24 = {
+isa = PBXBuildFile;
+fileRef = 8DA2C73BE73AAB031169C8DF;
+};
+3708D1D8B331EEDA239B739D = {
+isa = PBXResourcesBuildPhase;
+buildActionMask = 2147483647;
+files = (FACFB1A51735FC0FCB1C1BF0,4BC245CC3436ECB9B0BC92F1,B7B8572A9538AA96BF9B33BB,38D14860C98FE75FC862D963,0EFB15120EB4EDB51BA06C24,);
+runOnlyForDeploymentPostprocessing = 0;
+};
+4DDA50104D8E498B799C0158 = {
+isa = PBXNativeTarget;
+buildConfigurationList = 24FA48A17F1E16717B37910B;
+buildPhases = (FC8383139079809AC4B5215C,D5A33B22A9B7AD9B80BCBD2B,3708D1D8B331EEDA239B739D,);
+buildRules = ();
+dependencies = ();
+name = OfflineBridge;
+productName = OfflineBridge;
+productReference = 4C276D6A435C69187D0AB1CD;
+productType = "com.apple.product-type.application";
+};
+DC7FEF8F537C4E9C3B415029 = {
+isa = PBXBuildFile;
+fileRef = 88AF7C17C088DA0A00E06E69;
+};
+8DF9091AEAA8AC18906EAD08 = {
+isa = PBXSourcesBuildPhase;
+buildActionMask = 2147483647;
+files = (DC7FEF8F537C4E9C3B415029,);
+runOnlyForDeploymentPostprocessing = 0;
+};
+CFD7FB80CAB2FFC4EEC059A2 = {
+isa = PBXFrameworksBuildPhase;
+buildActionMask = 2147483647;
+files = ();
+runOnlyForDeploymentPostprocessing = 0;
+};
+C090C8EC8146FDA5A594C985 = {
+isa = PBXResourcesBuildPhase;
+buildActionMask = 2147483647;
+files = ();
+runOnlyForDeploymentPostprocessing = 0;
+};
+EAC3C4C3639A32E2F3214FCD = {
+isa = PBXContainerItemProxy;
+containerPortal = 51B5F2B5FDDD3FC8FC7D5F71;
+proxyType = 1;
+remoteGlobalIDString = 4DDA50104D8E498B799C0158;
+remoteInfo = OfflineBridge;
+};
+FF14A0A14E95EDED3F34931F = {
+isa = PBXTargetDependency;
+target = 4DDA50104D8E498B799C0158;
+targetProxy = EAC3C4C3639A32E2F3214FCD;
+};
+6AC7A158D674F7655634E3B7 = {
+isa = PBXNativeTarget;
+buildConfigurationList = A6D1C96CB95BB98EC79BA018;
+buildPhases = (8DF9091AEAA8AC18906EAD08,CFD7FB80CAB2FFC4EEC059A2,C090C8EC8146FDA5A594C985,);
+buildRules = ();
+dependencies = (FF14A0A14E95EDED3F34931F,);
+name = OfflineBridgeTests;
+productName = OfflineBridgeTests;
+productReference = 01CD1A0CE027AFCF2B4B01AF;
+productType = "com.apple.product-type.bundle.unit-test";
+};
+E934273D0534E0EDBC500091 = {
+isa = PBXBuildFile;
+fileRef = 08EC909955C34641999E164D;
+};
+B7F3C06493A7AEE1E52A3B2E = {
+isa = PBXSourcesBuildPhase;
+buildActionMask = 2147483647;
+files = (E934273D0534E0EDBC500091,);
+runOnlyForDeploymentPostprocessing = 0;
+};
+826CD33B4EA9085BD0D63029 = {
+isa = PBXFrameworksBuildPhase;
+buildActionMask = 2147483647;
+files = ();
+runOnlyForDeploymentPostprocessing = 0;
+};
+B069A2ACA3242B9832640FAF = {
+isa = PBXResourcesBuildPhase;
+buildActionMask = 2147483647;
+files = ();
+runOnlyForDeploymentPostprocessing = 0;
+};
+DD5F2847DC124C3F74995534 = {
+isa = PBXContainerItemProxy;
+containerPortal = 51B5F2B5FDDD3FC8FC7D5F71;
+proxyType = 1;
+remoteGlobalIDString = 4DDA50104D8E498B799C0158;
+remoteInfo = OfflineBridge;
+};
+3E761375FEC560A943C697BA = {
+isa = PBXTargetDependency;
+target = 4DDA50104D8E498B799C0158;
+targetProxy = DD5F2847DC124C3F74995534;
+};
+A9C42E1EF5D8595FEEC1EF05 = {
+isa = PBXNativeTarget;
+buildConfigurationList = 0D299E55EBE7C9F4A3D96283;
+buildPhases = (B7F3C06493A7AEE1E52A3B2E,826CD33B4EA9085BD0D63029,B069A2ACA3242B9832640FAF,);
+buildRules = ();
+dependencies = (3E761375FEC560A943C697BA,);
+name = OfflineBridgeUITests;
+productName = OfflineBridgeUITests;
+productReference = 68D80FC0AE7DE18F854E8606;
+productType = "com.apple.product-type.bundle.ui-testing";
+};
+AE5BD8BC829292F19DBDDF3F = {
+isa = XCBuildConfiguration;
+buildSettings = {
+ALWAYS_SEARCH_USER_PATHS = NO;
+CLANG_ENABLE_MODULES = YES;
+CLANG_ENABLE_OBJC_ARC = YES;
+COPY_PHASE_STRIP = NO;
+GCC_C_LANGUAGE_STANDARD = gnu17;
+IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+SDKROOT = iphoneos;
+SWIFT_VERSION = 5.0;
+TARGETED_DEVICE_FAMILY = "1,2";
+SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+SUPPORTS_MACCATALYST = NO;
+SWIFT_TREAT_WARNINGS_AS_ERRORS = NO;
+DEVELOPMENT_LANGUAGE = en;
+ENABLE_TESTABILITY = YES;
+GCC_OPTIMIZATION_LEVEL = 0;
+SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+ONLY_ACTIVE_ARCH = YES;
+};
+name = Debug;
+};
+47D5FA59541064AC8237FE6D = {
+isa = XCBuildConfiguration;
+buildSettings = {
+ALWAYS_SEARCH_USER_PATHS = NO;
+CLANG_ENABLE_MODULES = YES;
+CLANG_ENABLE_OBJC_ARC = YES;
+COPY_PHASE_STRIP = NO;
+GCC_C_LANGUAGE_STANDARD = gnu17;
+IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+SDKROOT = iphoneos;
+SWIFT_VERSION = 5.0;
+TARGETED_DEVICE_FAMILY = "1,2";
+SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+SUPPORTS_MACCATALYST = NO;
+SWIFT_TREAT_WARNINGS_AS_ERRORS = NO;
+DEVELOPMENT_LANGUAGE = en;
+SWIFT_COMPILATION_MODE = wholemodule;
+VALIDATE_PRODUCT = YES;
+};
+name = Release;
+};
+6A05E65345E02642D76E3D18 = {
+isa = XCConfigurationList;
+buildConfigurations = (AE5BD8BC829292F19DBDDF3F,47D5FA59541064AC8237FE6D,);
+defaultConfigurationIsVisible = 0;
+defaultConfigurationName = Release;
+};
+AC93CC65D1FD410688CAA262 = {
+isa = XCBuildConfiguration;
+buildSettings = {
+PRODUCT_NAME = "$(TARGET_NAME)";
+PRODUCT_BUNDLE_IDENTIFIER = org.offlinebridge.ios;
+CODE_SIGN_STYLE = Automatic;
+MARKETING_VERSION = 1.0.0;
+CURRENT_PROJECT_VERSION = 1;
+LD_RUNPATH_SEARCH_PATHS = ("$(inherited)","@executable_path/Frameworks","@loader_path/Frameworks",);
+INFOPLIST_FILE = "OfflineBridge/Info.plist";
+ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+SWIFT_OBJC_BRIDGING_HEADER = "OfflineBridge/EngineBridge.h";
+OTHER_LDFLAGS = ("$(inherited)","-ObjC","-lresolv","-framework",Security,"-framework",SystemConfiguration,"-framework",CoreFoundation,"-framework",CoreGraphics,"-framework",CoreText,"-framework",Foundation,"-framework",UIKit,);
+};
+name = Debug;
+};
+25FC436A448EB699B97A969E = {
+isa = XCBuildConfiguration;
+buildSettings = {
+PRODUCT_NAME = "$(TARGET_NAME)";
+PRODUCT_BUNDLE_IDENTIFIER = org.offlinebridge.ios;
+CODE_SIGN_STYLE = Automatic;
+MARKETING_VERSION = 1.0.0;
+CURRENT_PROJECT_VERSION = 1;
+LD_RUNPATH_SEARCH_PATHS = ("$(inherited)","@executable_path/Frameworks","@loader_path/Frameworks",);
+INFOPLIST_FILE = "OfflineBridge/Info.plist";
+ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+SWIFT_OBJC_BRIDGING_HEADER = "OfflineBridge/EngineBridge.h";
+OTHER_LDFLAGS = ("$(inherited)","-ObjC","-lresolv","-framework",Security,"-framework",SystemConfiguration,"-framework",CoreFoundation,"-framework",CoreGraphics,"-framework",CoreText,"-framework",Foundation,"-framework",UIKit,);
+};
+name = Release;
+};
+24FA48A17F1E16717B37910B = {
+isa = XCConfigurationList;
+buildConfigurations = (AC93CC65D1FD410688CAA262,25FC436A448EB699B97A969E,);
+defaultConfigurationIsVisible = 0;
+defaultConfigurationName = Release;
+};
+296201267C62BFEC73ABC1A7 = {
+isa = XCBuildConfiguration;
+buildSettings = {
+PRODUCT_NAME = "$(TARGET_NAME)";
+PRODUCT_BUNDLE_IDENTIFIER = org.offlinebridge.ios.tests;
+CODE_SIGN_STYLE = Automatic;
+MARKETING_VERSION = 1.0.0;
+CURRENT_PROJECT_VERSION = 1;
+LD_RUNPATH_SEARCH_PATHS = ("$(inherited)","@executable_path/Frameworks","@loader_path/Frameworks",);
+GENERATE_INFOPLIST_FILE = YES;
+SWIFT_OBJC_BRIDGING_HEADER = "OfflineBridge/EngineBridge.h";
+TEST_HOST = "$(BUILT_PRODUCTS_DIR)/OfflineBridge.app/OfflineBridge";
+BUNDLE_LOADER = "$(TEST_HOST)";
+};
+name = Debug;
+};
+CD4EAA41B11FE5D15AE5858D = {
+isa = XCBuildConfiguration;
+buildSettings = {
+PRODUCT_NAME = "$(TARGET_NAME)";
+PRODUCT_BUNDLE_IDENTIFIER = org.offlinebridge.ios.tests;
+CODE_SIGN_STYLE = Automatic;
+MARKETING_VERSION = 1.0.0;
+CURRENT_PROJECT_VERSION = 1;
+LD_RUNPATH_SEARCH_PATHS = ("$(inherited)","@executable_path/Frameworks","@loader_path/Frameworks",);
+GENERATE_INFOPLIST_FILE = YES;
+SWIFT_OBJC_BRIDGING_HEADER = "OfflineBridge/EngineBridge.h";
+TEST_HOST = "$(BUILT_PRODUCTS_DIR)/OfflineBridge.app/OfflineBridge";
+BUNDLE_LOADER = "$(TEST_HOST)";
+};
+name = Release;
+};
+A6D1C96CB95BB98EC79BA018 = {
+isa = XCConfigurationList;
+buildConfigurations = (296201267C62BFEC73ABC1A7,CD4EAA41B11FE5D15AE5858D,);
+defaultConfigurationIsVisible = 0;
+defaultConfigurationName = Release;
+};
+23EDE55989B84B30F2BD01A8 = {
+isa = XCBuildConfiguration;
+buildSettings = {
+PRODUCT_NAME = "$(TARGET_NAME)";
+PRODUCT_BUNDLE_IDENTIFIER = org.offlinebridge.ios.uitests;
+CODE_SIGN_STYLE = Automatic;
+MARKETING_VERSION = 1.0.0;
+CURRENT_PROJECT_VERSION = 1;
+LD_RUNPATH_SEARCH_PATHS = ("$(inherited)","@executable_path/Frameworks","@loader_path/Frameworks",);
+GENERATE_INFOPLIST_FILE = YES;
+TEST_TARGET_NAME = OfflineBridge;
+};
+name = Debug;
+};
+1A93B9174EB09EABD1B75C84 = {
+isa = XCBuildConfiguration;
+buildSettings = {
+PRODUCT_NAME = "$(TARGET_NAME)";
+PRODUCT_BUNDLE_IDENTIFIER = org.offlinebridge.ios.uitests;
+CODE_SIGN_STYLE = Automatic;
+MARKETING_VERSION = 1.0.0;
+CURRENT_PROJECT_VERSION = 1;
+LD_RUNPATH_SEARCH_PATHS = ("$(inherited)","@executable_path/Frameworks","@loader_path/Frameworks",);
+GENERATE_INFOPLIST_FILE = YES;
+TEST_TARGET_NAME = OfflineBridge;
+};
+name = Release;
+};
+0D299E55EBE7C9F4A3D96283 = {
+isa = XCConfigurationList;
+buildConfigurations = (23EDE55989B84B30F2BD01A8,1A93B9174EB09EABD1B75C84,);
+defaultConfigurationIsVisible = 0;
+defaultConfigurationName = Release;
+};
+51B5F2B5FDDD3FC8FC7D5F71 = {
+isa = PBXProject;
+attributes = {
+BuildIndependentTargetsInParallel = YES;
+LastSwiftUpdateCheck = 1600;
+LastUpgradeCheck = 1600;
+TargetAttributes = {
+4DDA50104D8E498B799C0158 = {
+CreatedOnToolsVersion = 16.0;
+};
+6AC7A158D674F7655634E3B7 = {
+CreatedOnToolsVersion = 16.0;
+TestTargetID = 4DDA50104D8E498B799C0158;
+};
+A9C42E1EF5D8595FEEC1EF05 = {
+CreatedOnToolsVersion = 16.0;
+TestTargetID = 4DDA50104D8E498B799C0158;
+};
+};
+};
+buildConfigurationList = 6A05E65345E02642D76E3D18;
+compatibilityVersion = "Xcode 14.0";
+developmentRegion = en;
+hasScannedForEncodings = 0;
+knownRegions = (en,Base,);
+mainGroup = F48D5D087A33A056E497B788;
+productRefGroup = 2C5A3E4D1F99664B39A6C4FE;
+projectDirPath = "";
+projectRoot = "";
+targets = (4DDA50104D8E498B799C0158,6AC7A158D674F7655634E3B7,A9C42E1EF5D8595FEEC1EF05,);
+};
+};
+rootObject = 51B5F2B5FDDD3FC8FC7D5F71;
+}

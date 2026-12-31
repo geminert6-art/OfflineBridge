@@ -9,7 +9,6 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"path/filepath"
 	"strings"
 )
 
@@ -72,14 +71,6 @@ func openSubdir(r *os.Root, rel string, create bool) (*os.Root, error) {
 		cur = n
 	}
 	return cur, nil
-}
-
-func overlap(a, b string) bool {
-	isBelow := func(parent, child string) bool {
-		rel, e := filepath.Rel(parent, child)
-		return e == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel)
-	}
-	return isBelow(a, b) || isBelow(b, a)
 }
 
 func writeSmall(r *os.Root, name string, p []byte) error {

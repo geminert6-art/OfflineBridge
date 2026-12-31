@@ -237,3 +237,51 @@ func TestGrantIdentityStableAcrossFolderContentsAndDiffersAfterReplacement(t *te
 		t.Fatal(before, replacement, e)
 	}
 }
+
+// The native identity helper binds both selected directories and retained
+// regular files. Archive/replacement writes a recovery journal only after
+// establishing the identities of the captured original and verified copy.
+func TestObjectIdentitySupportsRegularVersionFilesAndDetectsReplacement(t *testing.T) {
+	root := t.TempDir()
+	// DirectoryIdentity must not acquire a folder grant on an ordinary file.
+	live := put(t, root, "live.txt", "same bytes")
+	regularID := func(path string) string {
+		t.Helper()
+		f, e := os.Open(path)
+		if e != nil {
+			t.Fatal(e)
+		}
+		defer f.Close()
+		id, e := directoryID(f)
+		if e != nil || id == "" {
+			t.Fatalf("cannot establish regular-file recovery identity: %v", e)
+		}
+		return id
+	}
+	before := regularID(live)
+	if _, e := DirectoryIdentity(live); e == nil {
+		t.Fatal("file ID accidentally authorized a folder")
+	}
+	old := filepath.Join(root, "retained.txt")
+	if e := os.Rename(live, old); e != nil {
+		t.Fatal(e)
+	}
+	if after := regularID(old); after != before {
+		t.Fatal("object identity changed on rename")
+	}
+	put(t, root, "live.txt", "same bytes")
+	if regularID(live) == before {
+		t.Fatal("a substitute with identical bytes acquired the original object identity")
+	}
+	r, e := os.OpenRoot(root)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer r.Close()
+	if e = requireRecordObject(r, "retained.txt", before); e != nil {
+		t.Fatal("retained object was not recognized", e)
+	}
+	if e = requireRecordObject(r, "live.txt", before); !errors.Is(e, ErrPrecondition) {
+		t.Fatalf("substituted recovery object not refused: %v", e)
+	}
+}

@@ -5,6 +5,23 @@ import {
 } from '../assets/invitation.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { isIOS, iosFilesAvailable, openIOSFiles } from '../assets/apple.mjs';
+test('iOS native file bridge only admits fixed actions with explicit capability and platform', () => {
+  const state = {capabilities:{platform:'ios',iosBridge:true}};
+  const messages=[];
+  const host={webkit:{messageHandlers:{offlineBridgeFiles:{postMessage: (s)=>messages.push(s)}}}};
+  assert.equal(isIOS(state),true);
+  assert.equal(iosFilesAvailable(state,host),true);
+  for (const a of ['inbox','workspace','import']) openIOSFiles(state,host,a);
+  assert.deepEqual(messages,['inbox','workspace','import']);
+  for (const bad of ['../../private','openURL','https://example.com', {path:'private'},undefined]) {
+    assert.throws(()=>openIOSFiles(state,host,bad), /unavailable/);
+  }
+  assert.throws(()=>openIOSFiles({capabilities:{platform:'android',iosBridge:true}},host,'inbox'), /unavailable/);
+  assert.throws(()=>openIOSFiles({capabilities:{platform:'ios'}},host,'inbox'), /unavailable/);
+  assert.throws(()=>openIOSFiles(state,{},'inbox'), /unavailable/);
+  assert.deepEqual(messages,['inbox','workspace','import']);
+});
 import {
   esc,
   bytes,

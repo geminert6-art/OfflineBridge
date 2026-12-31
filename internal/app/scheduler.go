@@ -24,7 +24,7 @@ const maxAutoReceipts = 2
 // battery. Check now remains a separate, bounded user-requested operation.
 func autoCheckInterval(platform string, work time.Duration) time.Duration {
 	base := autoInterval
-	if platform == "android" {
+	if mobileSandbox(platform) {
 		base = 5 * time.Minute
 	}
 	// Only lengthen intervals. Cap before multiplication to avoid overflow.

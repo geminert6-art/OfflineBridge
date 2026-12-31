@@ -81,7 +81,7 @@ func (a *App) approveReceiveWithin(id, destination string, auto *AutoOfferPermit
 			return err
 		}
 	} else {
-		if destination == "" || a.cfg.Platform == "android" {
+		if destination == "" || mobileSandbox(a.cfg.Platform) {
 			destination = defaultRoot
 		}
 		root, err := canonicalRoot(destination)

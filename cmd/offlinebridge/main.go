@@ -21,8 +21,8 @@ import (
 )
 
 type options struct {
-	stateDir, inbox, name, listen, readyFile string
-	noOpen, noDiscovery, readyJSON, version  bool
+	stateDir, inbox, name, listen, readyFile             string
+	noOpen, noDiscovery, readyJSON, version, parentLease bool
 }
 type readyInfo struct {
 	URL         string `json:"url"`
@@ -50,11 +50,17 @@ func parse(args []string, errOut io.Writer) (options, error) {
 	f.StringVar(&o.readyFile, "ready-file", "", "Test only: atomically create a NEW private JSON file with a sensitive one-use UI launch URL")
 	f.BoolVar(&o.readyJSON, "ready-json", false, "Test only: print JSON (contains a sensitive one-use UI launch URL) to stdout")
 	f.BoolVar(&o.version, "version", false, "Print OfflineBridge version and exit")
+	if runtime.GOOS == "darwin" {
+		f.BoolVar(&o.parentLease, "parent-lease", false, "Native app only: stop this helper when its parent closes stdin")
+	}
 	if err := f.Parse(args); err != nil {
 		return o, err
 	}
 	if len(f.Args()) != 0 {
 		return o, errors.New("unexpected argument; use --help to see supported options")
+	}
+	if o.parentLease && (!o.noOpen || !o.readyJSON) {
+		return o, errors.New("parent lease requires --no-open and --ready-json")
 	}
 	return o, nil
 }
@@ -183,6 +189,11 @@ func main() {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	if o.parentLease {
+		// A pipe, not a PID: GUI crashes cannot orphan a networking service or
+		// accidentally signal a successor. No commands are accepted on stdin.
+		go func() { _, _ = io.Copy(io.Discard, os.Stdin); stop() }()
+	}
 	if err = run(ctx, o, os.Stdout, openUI); err != nil {
 		showError(err, !o.noOpen && !o.readyJSON && o.readyFile == "")
 		os.Exit(1)

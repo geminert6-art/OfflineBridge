@@ -11,6 +11,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"golang.org/x/text/unicode/norm"
 )
 
 const (
@@ -142,10 +144,9 @@ func ValidatePath(name string) error {
 	return nil
 }
 
-// foldKey uses the same equivalence classes as strings.EqualFold, unlike
-// strings.ToLower (e.g. long-s vs ASCII 's').
+// foldKey models case/normalization aliasing without rewriting user filenames.
 func foldKey(s string) string {
-	return strings.Map(func(r rune) rune {
+	return norm.NFC.String(strings.Map(func(r rune) rune {
 		min := r
 		for n := unicode.SimpleFold(r); n != r; n = unicode.SimpleFold(n) {
 			if n < min {
@@ -153,7 +154,7 @@ func foldKey(s string) string {
 			}
 		}
 		return min
-	}, s)
+	}, norm.NFC.String(s)))
 }
 
 // ValidateManifest returns normalized hash text in a new slice; peer-provided

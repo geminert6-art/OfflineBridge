@@ -1,4 +1,5 @@
 import * as api from './api.mjs';
+import { isIOS, iosFilesAvailable, openIOSFiles } from './apple.mjs';
 import {bindScrollableRegions} from './scrollRegions.mjs';
 import {StateRefreshQueue} from './refreshQueue.mjs';
 import { statePollDelay } from './pollCadence.mjs';
@@ -143,8 +144,11 @@ let queue = [],
   restoreRequest = null;
 const busy = new Set();
 const native = () => window.OfflineBridgeAndroid || null;
+const ios = () => isIOS(S);
+const mac = () => /^(darwin|macos)$/i.test(String(S?.capabilities?.platform || S?.platform || ''));
+const iosFiles = () => iosFilesAvailable(S, window);
 const mobile = () =>
-  String(S?.platform || S?.capabilities?.platform || '')
+  ios() || String(S?.platform || S?.capabilities?.platform || '')
     .toLowerCase()
     .includes('android') || !!native();
 const myname = () => S?.self?.name || S?.settings?.deviceName || 'This device';
@@ -164,9 +168,9 @@ function indexState(raw) {
   );
 }
 const platformIcon = (d) =>
-  /android|phone|mobile/i.test(d?.platform || d?.type || '')
+  /android|ios|iphone|ipad|phone|mobile/i.test(d?.platform || d?.type || '')
     ? 'phone'
-    : /windows|desktop|linux|mac/i.test(d?.platform || d?.type || '')
+    : /windows|desktop|linux|mac|darwin/i.test(d?.platform || d?.type || '')
       ? 'laptop'
       : 'device';
 const incomingReq = () =>
@@ -1005,6 +1009,7 @@ function activityPage() {
       : '') +
     '</div></section>' +
     androidExport() +
+    iosInbox() +
     desktopInbox()
   );
 }
@@ -1014,6 +1019,19 @@ function androidExport() {
         btn('Save to folder…', 'android-export', 'secondary', 'folder') +
         '</div></section>'
     : '';
+}
+function iosInbox() {
+  return iosFiles()
+    ? '<section class="panel stack"><div class="panel-body spread"><div class="row-copy"><h3>Received files</h3><p class="row-desc">Review and export copies from the private inbox using Files.</p></div>' +
+      btn('Open inbox in app…', 'ios-files', 'secondary', 'folder', idAttr('inbox')) + '</div></section>'
+    : '';
+}
+function iosSync() {
+  if (!iosFiles() || S?.capabilities?.iosMirror !== true) return '';
+  return '<section class="panel stack"><div class="panel-body"><div class="eyebrow">iOS / local storage</div><div class="panel-heading"><div><h2>Private sync workspace</h2><p>Import selected files into OfflineBridge, compare with your trusted peer, and export verified copies. Original Files documents are not watched or overwritten.</p></div></div><div class="actions">' +
+    btn('Import files…', 'ios-files', 'secondary compact', 'receive', idAttr('import')) +
+    btn('Open workspace…', 'ios-files', 'secondary compact', 'folder', idAttr('workspace')) +
+    '</div><p class="micro">Keep OfflineBridge open while comparing or transferring. iOS may suspend networking when you leave the app.</p></div></section>';
 }
 function syncPage() {
   const profiles = array(S.profiles);
@@ -1130,7 +1148,8 @@ function syncPage() {
     '</div></section>' +
     syncReviewPanel() +
     localRecoverySection() +
-    androidSync()
+    androidSync() +
+    iosSync()
   );
 }
 function autoPolicyDialog(id) {
@@ -1139,7 +1158,7 @@ function autoPolicyDialog(id) {
   const model = policy(S, id);
   if (!model) throw Error('This folder link no longer exists.');
   if(model.p.enabled===false)throw Error('This folder link is disabled. Recreate matching links to authorize future synchronization.');
-  openDialog('auto-policy', 'Background policy', policyForm(model, mobile()), {
+  openDialog('auto-policy', 'Background policy', policyForm(model, ios() ? 'ios' : mobile()), {
     kicker: 'Folder links / ' + model.p.name,
     lead:
       'Choose a policy for this folder and ' +
@@ -1383,7 +1402,7 @@ function joinDialog(context) {
         ? androidStatus.camera?.available === true
           ? btn('Take a QR photo…', 'capture-qr', 'secondary', 'camera')
           : ''
-        : navigator.mediaDevices?.getUserMedia
+        : !mac() && navigator.mediaDevices?.getUserMedia
           ? btn('Scan with camera…', 'camera', 'secondary', 'camera')
           : '') +
       '</div><button type="submit" class="btn primary">' +
@@ -1710,6 +1729,8 @@ async function reviewOffer(id) {
     ? '<p class="note">These files belong to folder link <strong>' +
       esc(o.profile) +
       '</strong>. Acceptance stores a private verified copy first; preview and apply the folder update separately.</p>'
+    : ios()
+      ? '<p class="note">Files arrive in the private app inbox. Review and export copies from the inbox using Files after receipt.</p>'
     : mobile()
       ? '<p class="note">Files arrive in the app inbox. Use “Save to folder” after receipt to export copies with the Android picker.</p>'
       : '<label class="field">Receive folder<input id="offer-root" maxlength="4096" value="' +
@@ -1834,6 +1855,7 @@ function detailParts(t) {
   return transferParts(t, {
     name: device(t.peerId).name,
     canExport: typeof native()?.exportInbox === 'function',
+    canExportIOS: iosFiles(),
     rate: observedRates.text(t),
   });
 }
@@ -1917,9 +1939,11 @@ function settingsDialog() {
     'Preferences',
     '<form id="settings-form" class="form-stack"><label class="field">Device name<input id="pref-name" required maxlength="64" value="' +
       esc(s.deviceName || myname()) +
-      '" autocomplete="off"><small>Visible to peers when discovery is enabled.</small></label><label class="toggle"><input id="pref-discovery" type="checkbox" ' +
-      (s.discovery !== false ? 'checked' : '') +
-      '><span>Nearby discovery<small>Advertise this device on your local network. Discovered peers are not automatically trusted.</small></span></label><label class="field">Appearance<select id="pref-theme">' +
+      '" autocomplete="off"><small>' + (ios() ? 'Shown in invitations and trusted peer lists.' : 'Visible to peers when discovery is enabled.') + '</small></label>' +
+      (ios() ? '<p class="note">Pair using a QR image or a pasted invitation. Automatic nearby broadcast discovery is not enabled on iOS.</p>' :
+        '<label class="toggle"><input id="pref-discovery" type="checkbox" ' + (s.discovery !== false ? 'checked' : '') +
+        '><span>Nearby discovery<small>Advertise this device on your local network. Discovered peers are not automatically trusted.</small></span></label>') +
+      '<label class="field">Appearance<select id="pref-theme">' +
       [
         ['system', 'Follow system'],
         ['light', 'Light'],
@@ -1955,6 +1979,7 @@ function settingsDialog() {
       'Save preferences</button></form><hr>' +
       androidBackground() +
       androidNativeMode() +
+      (ios() ? '<details class="section-gap"><summary>Transfers on iOS</summary><p>Allow local-network access when iOS asks. Keep OfflineBridge in the foreground during transfers; there is no guaranteed background service. Pair with a QR image or invitation.</p></details>' : '') +
       stageManagement() +
       localRecoverySection(true) +
       '<details><summary>Privacy and identity</summary><p>File transfers and folder comparisons travel over authenticated, encrypted device-to-device connections. The interface runs on this device. No account or cloud relay is required.</p><p class="uppercase-label">This device’s fingerprint</p><span class="fingerprint">' +
@@ -1973,7 +1998,7 @@ function settingsDialog() {
 function profileScopeDialog(id) {
   const p = array(S.profiles).find((x) => x.id === id);
   if (!p) throw Error('This folder link is no longer available.');
-  openDialog('profile-scope', 'Sharing scope', scopeMarkup(p, device(p.peerId).name, mobile()), {
+  openDialog('profile-scope', 'Sharing scope', scopeMarkup(p, device(p.peerId).name, ios() ? 'ios' : mobile()), {
     kicker: 'Folder links / ' + p.name,
     lead:p.enabled===false?'This link is disabled and grants no network access. The retained folder and rules are shown for reference. Use Local-only recovery to recover retained local copies, or remove this link to reauthorize later.':'Only the listed local folder and the saved immutable exclusions are authorized for this link.',
     foot:
@@ -2004,7 +2029,9 @@ function profileDialog() {
     );
     return;
   }
-  const rootField = mobile()
+  const rootField = ios()
+    ? '<p class="note">Folder links use the private sync workspace. Import selected files and export copies separately using the private sync workspace controls.</p>'
+    : mobile()
     ? '<p class="note">Use the app’s sync workspace. Folder links read and write this private mirror. Use Phone folder access to import from or save to the original folder.</p>'
     : '<label class="field">Local folder<input id="profile-root" maxlength="4096" required placeholder="Select or enter the folder you authorize" spellcheck="false" autocomplete="off"></label>' +
       btn(
@@ -2032,7 +2059,7 @@ function profileDialog() {
         .join('') +
       '</select></label>' +
       rootField +
-      (S.capabilities.folderExclusions ? exclusionFields(mobile()) : '') +
+      (S.capabilities.folderExclusions ? exclusionFields(ios() ? 'ios' : mobile()) : '') +
       '<p class="note warning">Choose a dedicated sharing folder, not your whole home, a system folder, a drive root or a folder containing credentials.</p>' +
       '<label class="toggle"><input id="profile-grant" required type="checkbox"><span>Allow <strong id="profile-consent-peer">' +
       esc(peers().length === 1 ? peers()[0].name : 'the selected trusted peer') +
@@ -2254,7 +2281,7 @@ async function doArchive() {
 async function chooseFolder(button) {
   const f = document.getElementById(button.dataset.field);
   if (!f) throw Error('Folder input is unavailable.');
-  if (mobile()) throw Error('Use the Android folder picker from Folder links.');
+  if (mobile()) throw Error(ios() ? 'Use the private sync workspace controls on iOS.' : 'Use the Android folder picker from Folder links.');
   try {
     const r = await action('chooseFolder', { purpose: button.dataset.purpose || 'receive' });
     const chosen = r.path || r.root || r.folder;
@@ -2977,6 +3004,10 @@ async function runAction(b) {
     );
     return;
   }
+  if (a === 'ios-files') {
+    openIOSFiles(S, window, id);
+    return;
+  }
   if (a === 'android-export' || a === 'android-method') {
     await nativeMethod(a === 'android-export' ? 'exportInbox' : id);
     return;
@@ -3165,7 +3196,7 @@ document.addEventListener('submit', async (e) => {
     if (f.id === 'settings-form') {
       const data = {
         deviceName: $('#pref-name', f).value.trim(),
-        discovery: $('#pref-discovery', f).checked,
+        discovery: ios() ? false : $('#pref-discovery', f).checked,
         theme: $('#pref-theme', f).value,
       };
       if (!data.deviceName) throw Error('Give this device a recognizable name.');
@@ -3830,7 +3861,7 @@ function releaseLocalRecovery() {
 function startRecoveryDialog() {
   if (!S?.capabilities?.localRecovery)
     throw Error('Local-only recovery is unavailable in this build.');
-  openDialog('local-recovery', 'Recover versions from a folder', localRecoveryForm(mobile()), {
+  openDialog('local-recovery', 'Recover versions from a folder', localRecoveryForm(ios() ? 'ios' : mobile()), {
     kicker: 'This device / Local-only recovery',
     lead: 'Recovery itself makes no peer request and does not reconnect a peer. Existing folder links may include restored files later. Choose the original versioned folder.',
   });

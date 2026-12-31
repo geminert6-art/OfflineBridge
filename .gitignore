@@ -1,6 +1,14 @@
 /.toolchain/
 /.toolcache/
 /dist/
+/artifacts/
+DerivedData/
+xcuserdata/
+*.xcarchive/
+*.xcresult/
+*.ipa
+*.mobileprovision
+*.provisionprofile
 /.checkpoints/
 /.native-probe
 /.child-toolchain-proof

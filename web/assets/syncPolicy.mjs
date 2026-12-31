@@ -67,7 +67,7 @@ export function autoStatusBlock({ status, mode }) {
     '</section>'
   );
 }
-export function policyForm(model, isAndroid) {
+export function policyForm(model, mobilePlatform) {
   const { p, mode } = model;
   return (
     '<div id="policy-status" aria-live="polite">' +
@@ -96,7 +96,9 @@ export function policyForm(model, isAndroid) {
     '</fieldset><div id="auto-warning" ' +
     (mode === 'safe' ? '' : 'hidden') +
     '><p class="note warning"><strong>Standing permission for this folder only.</strong> Changes at either end can add files or replace a file that has not changed since the last shared baseline. Prior contents are retained as versions. Conflicts and deletions always need review. Automatic batches are limited to 128 files and 512 MiB.</p>' +
-    (isAndroid
+    (mobilePlatform === 'ios'
+      ? '<p class="micro">Only the private iOS workspace is affected. Import and export selected Files documents yourself. Keep OfflineBridge open because iOS may suspend background transfers.</p>'
+      : mobilePlatform
       ? '<p class="micro">Only the private Android workspace is affected. Import and save the external phone folder yourself. Keep the app open or opt in to its visible background notification.</p>'
       : '') +
     '<label class="toggle"><input type="checkbox" id="auto-consent"><span>Allow these changes without a separate approval for each transfer on this link.</span></label></div><div class="actions"><button type="submit" class="btn primary">Save policy</button>' +

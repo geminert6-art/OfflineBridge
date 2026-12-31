@@ -1,4 +1,4 @@
-//go:build !windows && !android
+//go:build !windows && !android && !darwin
 
 package identity
 
@@ -10,5 +10,5 @@ func protectSecret(data []byte) ([]byte, error)   { return data, nil }
 func unprotectSecret(data []byte) ([]byte, error) { return data, nil }
 
 func SetSecretProtector(protect, unprotect func([]byte) ([]byte, error)) error {
-	return errors.New("external identity protection is supported only on Android")
+	return errors.New("external identity protection is supported only on Android and iOS")
 }

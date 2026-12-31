@@ -35,14 +35,14 @@ jobs:
           REPORT="$RUNNER_TEMP/offlinebridge-android-summary"
           mkdir "$REPORT"
           ROWS="$W/results.tsv"; touch "$ROWS"
-          PHASE=source; BOOT_STEP=not-started; EMUPID=; ADB=; SERIAL=emulator-5584
+          PHASE=source; BOOT_STEP=not-started; EMUPID=; ADB=; ADB_OWNED=false; SERIAL=emulator-5584
           export W REPORT COMMIT TREE ROWS SERIAL BOOT_STEP
           record() { printf '%s\t%s\n' "$1" "$2" >> "$ROWS"; printf '%s: %s\n' "$1" "$2"; }
           cleanup() {
             rc=$?
             trap - EXIT
             if ((rc != 0)); then record "$PHASE" failed; fi
-            if [[ -n "$ADB" ]]; then
+            if [[ "$ADB_OWNED" == true && -n "$ADB" ]]; then
               timeout 10 "$ADB" -s "$SERIAL" emu kill >/dev/null 2>&1 || :
               timeout 10 "$ADB" kill-server >/dev/null 2>&1 || :
             fi
@@ -179,6 +179,10 @@ jobs:
               event['missingLibraries']=missing
           elif re.search(r"GLIBC_[0-9.]+[\x27\x60]? not found",text):
               event['category']='incompatible-host-libc'
+          elif 'cannot start server on remote host' in text.lower(): event['category']='adb-nonlocal-autostart-refused'
+          elif 'address already in use' in text.lower(): event['category']='adb-local-port-in-use'
+          elif "server didn't ack" in text.lower() or 'failed to start daemon' in text.lower():
+              event['category']='adb-daemon-handshake-failed'
           elif 'Permission denied' in text: event['category']='permission-denied'
           elif 'No such file or directory' in text: event['category']='missing-runtime-file'
           elif int(code)==124: event['category']='boot-timeout'
@@ -262,7 +266,11 @@ jobs:
           boot_step configure-fresh-avd
           export ANDROID_USER_HOME="$W/android-user" ANDROID_AVD_HOME="$W/avd"
           export ANDROID_EMULATOR_HOME="$W/emulator-home" ANDROID_ADB_SERVER_PORT=5038
-          export ADB_SERVER_SOCKET=tcp:127.0.0.1:5038
+          # ADB's local-autostart predicate recognizes the literal localhost
+          # spelling; the same unused numeric-loopback socket was reproduced
+          # with pinned 37.0.4 returning 255 and refusing daemon autostart.
+          # The private port remains loopback-only; -a is never used.
+          export ADB_SERVER_SOCKET=tcp:localhost:5038
           unset ANDROID_SDK_HOME ANDROID_I_WANT_MY_TCG
           mkdir -p "$ANDROID_USER_HOME" "$ANDROID_EMULATOR_HOME" "$ANDROID_AVD_HOME/OfflineBridgeCI.avd"
           printf 'avd.ini.encoding=UTF-8\npath=%s\npath.rel=OfflineBridgeCI.avd\ntarget=android-34\n' \
@@ -293,7 +301,36 @@ jobs:
           showDeviceFrame=no
           AVD
           ADB="$ANDROID_HOME/platform-tools/adb"; export ADB
+          boot_step adb-private-port
+          # Fail if this job's private endpoint isn't genuinely unused.
+          # Never attach to or stop another server. Check local resolution
+          # and bind ability, not any other network host or device.
+          python3 - <<'PY'
+          import ipaddress,socket,sys
+          sockets=[]
+          try:
+              rows=socket.getaddrinfo('localhost',5038,type=socket.SOCK_STREAM)
+              if not rows or not all(ipaddress.ip_address(a[0]).is_loopback for _,_,_,_,a in rows):
+                  sys.exit('ADB private endpoint does not resolve exclusively to loopback.')
+              seen=set()
+              for family,kind,proto,_,addr in rows:
+                  key=(family,addr)
+                  if key in seen: continue
+                  seen.add(key)
+                  s=socket.socket(family,kind,proto)
+                  sockets.append(s)
+                  if family==socket.AF_INET6:
+                      s.setsockopt(socket.IPPROTO_IPV6,socket.IPV6_V6ONLY,1)
+                  s.bind(addr)
+          except (OSError,ValueError):
+              sys.exit('ADB private loopback port is occupied or unavailable; refusing to reuse it.')
+          finally:
+              for s in sockets:s.close()
+          PY
           checked_runtime adb-start "$W/adb-server" timeout 30 "$ADB" start-server
+          ADB_OWNED=true
+          checked_runtime adb-server-status "$W/adb-status" timeout 15 "$ADB" server-status
+          echo 'Owned local ADB daemon is responsive.'
           launch_guest() {
             "$EMU" -avd OfflineBridgeCI -port 5584 -accel on -gpu swiftshader -feature -Vulkan \
               -no-window -no-audio -no-metrics -no-snapshot -wipe-data -no-boot-anim \

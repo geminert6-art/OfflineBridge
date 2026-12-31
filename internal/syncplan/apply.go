@@ -154,6 +154,7 @@ func checkCaseContext(ctx context.Context, parent *os.Root, name string) error {
 	}
 	defer d.Close()
 	count := 0
+	key := fold(name)
 	exact := false
 	for {
 		if e = ctx.Err(); e != nil {
@@ -168,7 +169,7 @@ func checkCaseContext(ctx context.Context, parent *os.Root, name string) error {
 			got := de.Name()
 			if got == name {
 				exact = true
-			} else if strings.EqualFold(got, name) {
+			} else if fold(got) == key {
 				return fmt.Errorf("%w: %q / %q", ErrCollision, name, got)
 			}
 		}

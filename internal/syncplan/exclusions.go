@@ -42,7 +42,7 @@ func CompileExclusions(paths []string) (ExclusionSet, error) {
 		if n > MaxExclusionBytes || ValidatePath(p) != nil {
 			return ExclusionSet{}, ErrInvalidExclusions
 		}
-		k := fold(p)
+		k := simpleFold(p)
 		if prev, ok := byFold[k]; !ok || p < prev {
 			byFold[k] = p
 		}
@@ -52,15 +52,20 @@ func CompileExclusions(paths []string) (ExclusionSet, error) {
 		keys = append(keys, k)
 	}
 	sort.Strings(keys)
+	// The canonical protocol-v1 list/digest must remain identical for every
+	// pre-existing configuration. Maintain a separate, stricter comparison index
+	// for local authorization across normalization-insensitive filesystems.
+	wire := ExclusionSet{folded: make(map[string]struct{}, len(keys))}
 	set := ExclusionSet{folded: make(map[string]struct{}, len(keys))}
 	h := sha256.New()
 	h.Write([]byte("OfflineBridge linked path exclusions v1\x00"))
 	var size [4]byte
 	for _, k := range keys {
-		if set.excludesFolded(k) {
+		if wire.excludesFolded(k) {
 			continue
 		}
-		set.folded[k] = struct{}{}
+		wire.folded[k] = struct{}{}
+		set.folded[fold(byFold[k])] = struct{}{}
 		set.paths = append(set.paths, byFold[k])
 		binary.BigEndian.PutUint32(size[:], uint32(len(k)))
 		h.Write(size[:])

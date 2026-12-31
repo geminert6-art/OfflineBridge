@@ -2,7 +2,6 @@ package syncplan
 
 import (
 	"errors"
-	"fmt"
 	"os"
 )
 
@@ -16,7 +15,7 @@ func checkSpace(r *os.Root, required int64) error {
 	available, known := freeBytes(r)
 	need := uint64(required + minimumReserve)
 	if known && available < need {
-		return fmt.Errorf("%w: need %d bytes including reserve, %d available", ErrNoSpace, need, available)
+		return ErrNoSpace
 	}
 	return nil
 }

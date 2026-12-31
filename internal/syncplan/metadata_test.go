@@ -13,7 +13,7 @@ import (
 )
 
 func TestMetadataHintTracksStructureAndIdentityNotPrivateNames(t *testing.T) {
-	if runtime.GOOS != "windows" && runtime.GOOS != "linux" && runtime.GOOS != "android" {
+	if runtime.GOOS != "windows" && runtime.GOOS != "linux" && runtime.GOOS != "android" && runtime.GOOS != "darwin" && runtime.GOOS != "ios" {
 		t.Skip("no reliable native change stamp")
 	}
 	root := t.TempDir()
@@ -95,7 +95,7 @@ func TestMetadataHintTracksStructureAndIdentityNotPrivateNames(t *testing.T) {
 }
 
 func BenchmarkMetadataIdleVsContentScan(b *testing.B) {
-	if runtime.GOOS != "windows" && runtime.GOOS != "linux" && runtime.GOOS != "android" {
+	if runtime.GOOS != "windows" && runtime.GOOS != "linux" && runtime.GOOS != "android" && runtime.GOOS != "darwin" && runtime.GOOS != "ios" {
 		b.Skip("no native metadata hints")
 	}
 	root := b.TempDir()
@@ -133,7 +133,7 @@ func BenchmarkMetadataIdleVsContentScan(b *testing.B) {
 }
 
 func TestMetadataHintNeverRequiresWholeFileRead(t *testing.T) {
-	if runtime.GOOS != "linux" && runtime.GOOS != "android" {
+	if runtime.GOOS != "linux" && runtime.GOOS != "android" && runtime.GOOS != "darwin" && runtime.GOOS != "ios" {
 		t.Skip("Linux atime observation")
 	}
 	dir := t.TempDir()

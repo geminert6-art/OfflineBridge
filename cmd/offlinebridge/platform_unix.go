@@ -73,6 +73,38 @@ func preparePrivateDir(dir string) error {
 	}
 	return nil
 }
+func createPrivateDirectory(path string) error { return os.Mkdir(path, 0700) }
+func createPrivateTemp(dir, prefix string) (*os.File, error) {
+	return os.CreateTemp(dir, prefix+"*")
+}
+func openPrivateControl(state string) (*os.File, error) {
+	path := filepath.Join(state, controlName)
+	i, e := os.Lstat(path)
+	if e != nil {
+		return nil, e
+	}
+	if !i.Mode().IsRegular() || i.Size() < 1 || i.Size() > maxControlRecord {
+		return nil, errors.New("unrecognized or unsafe desktop launch record")
+	}
+	if e := checkPrivateRecord(path, i); e != nil {
+		return nil, e
+	}
+	r, e := os.OpenRoot(state)
+	if e != nil {
+		return nil, e
+	}
+	defer r.Close()
+	f, e := r.Open(controlName)
+	if e != nil {
+		return nil, e
+	}
+	actual, e := f.Stat()
+	if e != nil || !os.SameFile(i, actual) {
+		f.Close()
+		return nil, errors.New("desktop launch record changed while opening")
+	}
+	return f, nil
+}
 func checkPrivateRecord(_ string, i os.FileInfo) error {
 	s, ok := i.Sys().(*syscall.Stat_t)
 	if !ok || !ownerIsSelf(i) || i.Mode().Perm()&0077 != 0 || s.Nlink != 1 {

@@ -95,31 +95,151 @@ func preparePrivateDir(dir string) error {
 		if e = os.MkdirAll(filepath.Dir(dir), 0700); e != nil {
 			return e
 		}
-		sid, e := currentSID()
-		if e != nil {
+		if e = createPrivateDirectory(dir); e != nil && !errors.Is(e, os.ErrExist) {
 			return e
 		}
-		// Protected, inheritable ACL: current user and SYSTEM only. We never
-		// rewrite an existing folder's access policy.
-		sddl := "O:" + sid.String() + "D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;" + sid.String() + ")"
-		descriptor, e := windows.SecurityDescriptorFromString(sddl)
-		if e != nil {
-			return e
-		}
-		sa := &windows.SecurityAttributes{SecurityDescriptor: descriptor}
-		sa.Length = uint32(unsafe.Sizeof(*sa))
-		p, e := windows.UTF16PtrFromString(dir)
-		if e != nil {
-			return e
-		}
-		if e = windows.CreateDirectory(p, sa); e != nil && !errors.Is(e, windows.ERROR_ALREADY_EXISTS) {
-			return e
-		}
-		runtime.KeepAlive(descriptor)
 	} else if e != nil {
 		return e
 	}
 	return realDir(dir)
+}
+func privateCreationDescriptor(directory bool) (*windows.SecurityAttributes, error) {
+	sid, e := currentSID()
+	if e != nil {
+		return nil, e
+	}
+	// Elevated Windows tokens can default the owner to Administrators.
+	// Assign the account SID at creation, independently of the token's
+	// default owner. Only this account and SYSTEM get access; directories
+	// retain an inheritable policy. Never rewrite a pre-existing object.
+	flags := ""
+	if directory {
+		flags = "OICI"
+	}
+	sddl := "O:" + sid.String() + "D:P(A;" + flags + ";FA;;;SY)(A;" + flags + ";FA;;;" + sid.String() + ")"
+	descriptor, e := windows.SecurityDescriptorFromString(sddl)
+	if e != nil {
+		return nil, e
+	}
+	sa := &windows.SecurityAttributes{SecurityDescriptor: descriptor}
+	sa.Length = uint32(unsafe.Sizeof(*sa))
+	return sa, nil
+}
+func createPrivateDirectory(path string) error {
+	sa, e := privateCreationDescriptor(true)
+	if e != nil {
+		return e
+	}
+	p, e := windows.UTF16PtrFromString(path)
+	if e != nil {
+		return e
+	}
+	e = windows.CreateDirectory(p, sa)
+	runtime.KeepAlive(sa)
+	return e
+}
+func createPrivateTemp(dir, prefix string) (*os.File, error) {
+	sa, e := privateCreationDescriptor(false)
+	if e != nil {
+		return nil, e
+	}
+	// CREATE_NEW is atomic and applies the owner/DACL before the first
+	// byte is written. A collision is never opened, truncated or modified.
+	for i := 0; i < 64; i++ {
+		suffix, e := secret(12)
+		if e != nil {
+			return nil, e
+		}
+		path := filepath.Join(dir, prefix+suffix)
+		p, e := windows.UTF16PtrFromString(path)
+		if e != nil {
+			return nil, e
+		}
+		h, e := windows.CreateFile(p, windows.GENERIC_READ|windows.GENERIC_WRITE,
+			windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE,
+			sa, windows.CREATE_NEW, windows.FILE_ATTRIBUTE_NORMAL|windows.FILE_FLAG_OPEN_REPARSE_POINT, 0)
+		runtime.KeepAlive(sa)
+		if errors.Is(e, os.ErrExist) {
+			continue
+		}
+		if e != nil {
+			return nil, e
+		}
+		if e = privateFileHandle(h); e != nil {
+			windows.CloseHandle(h)
+			_ = os.Remove(path)
+			return nil, e
+		}
+		f := os.NewFile(uintptr(h), path)
+		if f == nil {
+			windows.CloseHandle(h)
+			_ = os.Remove(path)
+			return nil, os.ErrInvalid
+		}
+		return f, nil
+	}
+	return nil, errors.New("could not create a unique private launcher file")
+}
+func openPrivateControl(state string) (*os.File, error) {
+	return openPrivateFile(filepath.Join(state, controlName))
+}
+func openPrivateFile(path string) (*os.File, error) {
+	abs, e := absoluteLaunchDirectory(path)
+	if e != nil {
+		return nil, e
+	}
+	// Open the exact file, without following links or checking a different
+	// path after opening. A checked directory handle anchors the lookup.
+	parent, e := winpath.OpenDirectoryChain(filepath.Dir(abs))
+	if e != nil {
+		return nil, e
+	}
+	defer parent.Close()
+	name, e := windows.NewNTUnicodeString(filepath.Base(abs))
+	if e != nil {
+		return nil, e
+	}
+	oa := windows.OBJECT_ATTRIBUTES{
+		RootDirectory: windows.Handle(parent.Fd()), ObjectName: name,
+		Attributes: windows.OBJ_CASE_INSENSITIVE,
+	}
+	oa.Length = uint32(unsafe.Sizeof(oa))
+	var h windows.Handle
+	e = windows.NtCreateFile(&h, windows.FILE_GENERIC_READ, &oa, &windows.IO_STATUS_BLOCK{}, nil,
+		windows.FILE_ATTRIBUTE_NORMAL, windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE,
+		windows.FILE_OPEN, windows.FILE_NON_DIRECTORY_FILE|windows.FILE_OPEN_REPARSE_POINT|windows.FILE_SYNCHRONOUS_IO_NONALERT, 0, 0)
+	runtime.KeepAlive(parent)
+	if e != nil {
+		if status, ok := e.(windows.NTStatus); ok {
+			e = status.Errno()
+		}
+		return nil, e
+	}
+	if e := privateFileHandle(h); e != nil {
+		windows.CloseHandle(h)
+		return nil, e
+	}
+	f := os.NewFile(uintptr(h), abs)
+	if f == nil {
+		windows.CloseHandle(h)
+		return nil, os.ErrInvalid
+	}
+	return f, nil
+}
+func privateFileHandle(h windows.Handle) error {
+	var info windows.ByHandleFileInformation
+	if e := windows.GetFileInformationByHandle(h, &info); e != nil {
+		return e
+	}
+	if info.FileAttributes&(windows.FILE_ATTRIBUTE_DIRECTORY|windows.FILE_ATTRIBUTE_REPARSE_POINT) != 0 || info.NumberOfLinks != 1 {
+		return errors.New("unsafe desktop launch file")
+	}
+	sd, e := windows.GetSecurityInfo(h, windows.SE_FILE_OBJECT,
+		windows.OWNER_SECURITY_INFORMATION|windows.DACL_SECURITY_INFORMATION)
+	if e != nil {
+		return e
+	}
+	return privateSecurityDescriptor(sd)
 }
 func privateACL(path string) error {
 	p, e := windows.UTF16PtrFromString(path)
@@ -192,10 +312,16 @@ func privateSecurityDescriptor(sd *windows.SECURITY_DESCRIPTOR) error {
 	}
 	return nil
 }
-func checkPrivateRecord(path string, _ os.FileInfo) error { return privateACL(path) }
-func checkReadyParent(path string, _ os.FileInfo) error   { return privateACL(path) }
-func protectRecord(b []byte) ([]byte, error)              { return dpapiRecord(b, false) }
-func unprotectRecord(b []byte) ([]byte, error)            { return dpapiRecord(b, true) }
+func checkPrivateRecord(path string, _ os.FileInfo) error {
+	f, e := openPrivateFile(path)
+	if e != nil {
+		return e
+	}
+	return f.Close()
+}
+func checkReadyParent(path string, _ os.FileInfo) error { return realDir(path) }
+func protectRecord(b []byte) ([]byte, error)            { return dpapiRecord(b, false) }
+func unprotectRecord(b []byte) ([]byte, error)          { return dpapiRecord(b, true) }
 func dpapiRecord(b []byte, decrypt bool) ([]byte, error) {
 	if len(b) == 0 || len(b) > maxControlRecord {
 		return nil, errors.New("invalid desktop state size")

@@ -52,7 +52,7 @@ func dedicatedState(dir string) error {
 			}
 		}
 	}
-	if e = os.Mkdir(marker, 0700); e != nil && !errors.Is(e, os.ErrExist) {
+	if e = createPrivateDirectory(marker); e != nil && !errors.Is(e, os.ErrExist) {
 		return e
 	}
 	return check()

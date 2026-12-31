@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
@@ -40,7 +41,7 @@ func TestWindowsPrivateDirectoryAndCurrentUserDPAPI(t *testing.T) {
 	if _, e = unprotectRecord(sealed); e == nil {
 		t.Fatal("modified protected blob accepted")
 	}
-	f, e := os.CreateTemp(private, "test-*")
+	f, e := createPrivateTemp(private, "test-")
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -51,7 +52,99 @@ func TestWindowsPrivateDirectoryAndCurrentUserDPAPI(t *testing.T) {
 		t.Fatal(e)
 	}
 	if e = checkPrivateRecord(name, i); e != nil {
-		t.Fatal("new state files did not inherit restricted access", e)
+		t.Fatal("launcher file was not created with an explicit private owner and ACL", e)
+	}
+}
+
+func TestWindowsOwnerAndDACLPolicyRemainsStrict(t *testing.T) {
+	self, err := currentSID()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []string{
+		"O:BAD:P(A;;FA;;;SY)(A;;FA;;;" + self.String() + ")",                    // admin group owns it
+		"O:" + self.String() + "D:P(A;;FA;;;" + self.String() + ")(A;;FA;;;WD)", // everyone has access
+		"O:" + self.String() + "D:P(A;;FA;;;SY)",                                // no private current-user entry
+	} {
+		sd, err := windows.SecurityDescriptorFromString(bad)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := privateSecurityDescriptor(sd); err == nil {
+			t.Fatal("accepted an unsafe owner or discretionary access policy")
+		}
+	}
+}
+
+func TestWindowsPrivateCreationIgnoresGroupDefaultOwner(t *testing.T) {
+	// Record the runner's actual default token owner, without displaying
+	// SID/account details. The valid explicit-owner creation path is tested
+	// on every Windows runner, including ordinary and elevated launches.
+	self, err := currentSID()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var n uint32
+	token := windows.GetCurrentProcessToken()
+	err = windows.GetTokenInformation(token, windows.TokenOwner, nil, 0, &n)
+	if !errors.Is(err, windows.ERROR_INSUFFICIENT_BUFFER) || n < uint32(unsafe.Sizeof(uintptr(0))) {
+		t.Fatalf("query token default owner size: %v", err)
+	}
+	buf := make([]byte, n)
+	if err = windows.GetTokenInformation(token, windows.TokenOwner, &buf[0], n, &n); err != nil {
+		t.Fatal(err)
+	}
+	defaultOwner := *(**windows.SID)(unsafe.Pointer(&buf[0]))
+	if defaultOwner == nil || !defaultOwner.IsValid() {
+		t.Fatal("invalid token owner")
+	}
+	defaultIsSelf := defaultOwner.Equals(self)
+	t.Logf("process default owner is current account: %t, Administrators: %t", defaultIsSelf, defaultOwner.IsWellKnown(windows.WinBuiltinAdministratorsSid))
+	dir := ownedDir(t)
+	// Exercise production ownership marker and secure file creation.
+	if err = dedicatedState(dir); err != nil {
+		t.Fatal(err)
+	}
+	if err = privateACL(filepath.Join(dir, ownershipMarker)); err != nil {
+		t.Fatal(err)
+	}
+	// Ordinary inherited-ACL creation can still be owned by the token's
+	// default group. The launcher must not adopt or rewrite such a record.
+	p := filepath.Join(dir, controlName)
+	original := []byte("synthetic unrelated existing record")
+	if err = os.WriteFile(p, original, 0600); err != nil {
+		t.Fatal(err)
+	}
+	ownerAtPath := func() *windows.SID {
+		t.Helper()
+		sd, err := windows.GetNamedSecurityInfo(p, windows.SE_FILE_OBJECT, windows.OWNER_SECURITY_INFORMATION)
+		if err != nil {
+			t.Fatal(err)
+		}
+		owner, _, err := sd.Owner()
+		if err != nil || owner == nil {
+			t.Fatalf("read fixture owner: %v", err)
+		}
+		owner, err = owner.Copy()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return owner
+	}
+	before := ownerAtPath()
+	if !before.Equals(self) {
+		if f, err := openPrivateControl(dir); err == nil {
+			f.Close()
+			t.Fatal("accepted a group-owned pre-existing launcher file")
+		}
+	} else if !defaultIsSelf {
+		t.Log("filesystem assigned account owner despite token's different default; synthetic group-owner rejection is covered independently")
+	}
+	if !ownerAtPath().Equals(before) {
+		t.Fatal("existing launcher file ownership changed")
+	}
+	if b, err := os.ReadFile(p); err != nil || !bytes.Equal(b, original) {
+		t.Fatal("existing launcher file contents changed", err)
 	}
 }
 func TestWindowsDefaultPathsAreSeparateKnownFolders(t *testing.T) {

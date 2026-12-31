@@ -159,7 +159,7 @@ func startControl(state string, next func() readyInfo) (*controlServer, error) {
 		return nil, e
 	}
 	dest := filepath.Join(state, controlName)
-	f, e := os.CreateTemp(state, ".launcher-record-*")
+	f, e := createPrivateTemp(state, ".launcher-record-")
 	if e != nil {
 		return nil, e
 	}
@@ -198,30 +198,14 @@ func (c *controlServer) close() {
 }
 func readControl(state string) (controlRecord, error) {
 	var out controlRecord
-	path := filepath.Join(state, controlName)
-	i, e := os.Lstat(path)
-	if e != nil {
-		return out, e
-	}
-	if !i.Mode().IsRegular() || i.Size() < 1 || i.Size() > maxControlRecord {
-		return out, errors.New("unrecognized or unsafe desktop launch record")
-	}
-	if e = checkPrivateRecord(path, i); e != nil {
-		return out, e
-	}
-	r, e := os.OpenRoot(state)
-	if e != nil {
-		return out, e
-	}
-	defer r.Close()
-	f, e := r.Open(controlName)
+	f, e := openPrivateControl(state)
 	if e != nil {
 		return out, e
 	}
 	defer f.Close()
 	openInfo, e := f.Stat()
-	if e != nil || !os.SameFile(i, openInfo) {
-		return out, errors.New("desktop launch record changed while opening")
+	if e != nil || !openInfo.Mode().IsRegular() || openInfo.Size() < 1 || openInfo.Size() > maxControlRecord {
+		return out, errors.New("unrecognized or unsafe desktop launch record")
 	}
 	b, e := io.ReadAll(io.LimitReader(f, maxControlRecord+1))
 	if e != nil || len(b) > maxControlRecord {
@@ -311,7 +295,7 @@ func writeReady(path string, value readyInfo) error {
 	if e := checkReadyTarget(path); e != nil {
 		return e
 	}
-	file, e := os.CreateTemp(filepath.Dir(path), ".offlinebridge-ready-*")
+	file, e := createPrivateTemp(filepath.Dir(path), ".offlinebridge-ready-")
 	if e != nil {
 		return e
 	}

@@ -1,0 +1,365 @@
+name: OfflineBridge Android emulator verification
+# Owner-only verification branch; not a release workflow.
+on:
+  push:
+    branches: [android-emulator-verification]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: offlinebridge-android-emulator-verification
+  cancel-in-progress: true
+jobs:
+  emulator:
+    if: github.repository == 'geminert6-art/OfflineBridge' && github.event.repository.private == false && github.actor == github.repository_owner && github.ref == 'refs/heads/android-emulator-verification'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 95
+    env:
+      GOTOOLCHAIN: local
+      GOWORK: 'off'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Reviewed product source, not the mutable verification branch.
+          ref: 61d59db27c1e2d866786de4f7159eeef8a55069a
+          persist-credentials: false
+      - name: Build exact reviewed source, boot isolated KVM guest, test installed product
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          COMMIT=61d59db27c1e2d866786de4f7159eeef8a55069a
+          TREE=78e0c95f59fd19550860c546676ecbc6ba068859
+          W="$(mktemp -d "$RUNNER_TEMP/offlinebridge-android-ci.XXXXXXXX")"
+          REPORT="$RUNNER_TEMP/offlinebridge-android-summary"
+          mkdir "$REPORT"
+          ROWS="$W/results.tsv"; touch "$ROWS"
+          PHASE=source; EMUPID=; ADB=; SERIAL=emulator-5584
+          export W REPORT COMMIT TREE ROWS SERIAL
+          record() { printf '%s\t%s\n' "$1" "$2" >> "$ROWS"; printf '%s: %s\n' "$1" "$2"; }
+          cleanup() {
+            rc=$?
+            trap - EXIT
+            if ((rc != 0)); then record "$PHASE" failed; fi
+            if [[ -n "$ADB" ]]; then
+              timeout 10 "$ADB" -s "$SERIAL" emu kill >/dev/null 2>&1 || :
+              timeout 10 "$ADB" kill-server >/dev/null 2>&1 || :
+            fi
+            if [[ -n "$EMUPID" ]] && kill -0 "$EMUPID" 2>/dev/null; then
+              kill "$EMUPID" 2>/dev/null || :
+            fi
+            # Only structured aggregate facts. No logcat, XML, screenshots,
+            # user files, invitations, cookies, identities, or signing keys.
+            python3 - "$rc" <<'PY'
+          import json, os, pathlib, re, sys
+          w=pathlib.Path(os.environ['W'])
+          phases=dict(line.split('\t',1) for line in (w/'results.tsv').read_text().splitlines())
+          expected='source kvm build boot install base advanced native-ui webview source-after'.split()
+          data={'scope':'Disposable synthetic API34 x86_64 KVM emulator, not physical device certification',
+                'sourceCommit':os.environ['COMMIT'],'sourceTree':os.environ['TREE'],
+                'expectedSourceFileManifestSha256':'71ad410ddc250edf00ea6317371e5c7c6ae6b7b03f59fe2f51e138554a150aa8',
+                'runner':'ubuntu-24.04','emulator':'37.4.5.0 build 17302827','androidImage':'AOSP API34 default x86_64 revision 4',
+                'signing':'ephemeral development key','phases':{k:phases.get(k,'not-run') for k in expected}}
+          data['passed']=int(sys.argv[1])==0 and all(data['phases'][k]=='passed' for k in expected)
+          for label in ('source','apk','test-apk'):
+              p=w/(label+'.sha')
+              if p.is_file():
+                  h=p.read_text().strip()
+                  if re.fullmatch('[a-f0-9]{64}',h): data[label+'Sha256']=h
+          for label in ('base','advanced'):
+              p=w/(label+'.count')
+              if p.is_file() and p.read_text().strip().isdigit(): data[label+'Checks']=int(p.read_text().strip())
+          p=pathlib.Path(os.environ['REPORT'])/'summary.json'
+          p.write_text(json.dumps(data,sort_keys=True,indent=2)+'\n')
+          print(json.dumps(data,sort_keys=True))
+          if int(sys.argv[1])==0 and not data['passed']: sys.exit(1)
+          PY
+            report_rc=$?
+            rm -rf -- "$W"
+            if ((rc != 0)); then exit "$rc"; fi
+            exit "$report_rc"
+          }
+          trap cleanup EXIT
+          test "$(git rev-parse HEAD)" = "$COMMIT"
+          test "$(git rev-parse HEAD^{tree})" = "$TREE"
+          record source passed
+          PHASE=kvm
+          test "$(uname -m)" = x86_64
+          if [[ ! -c /dev/kvm ]]; then echo 'KVM unavailable; refusing the unaccelerated fallback.' >&2; exit 1; fi
+          # Only the ephemeral runner account receives access to this device.
+          sudo chown "$(id -u):$(id -g)" /dev/kvm
+          sudo chmod u+rw /dev/kvm
+          [[ -r /dev/kvm && -w /dev/kvm ]]
+          PHASE=build
+          python3 tools/bootstrap-linux.py --platform android
+          export OB_TOOLS="$GITHUB_WORKSPACE/.toolchain"
+          # Do not accidentally use the runner's mutable preinstalled SDK.
+          unset JAVA_HOME ANDROID_HOME ANDROID_SDK_ROOT ANDROID_NDK_HOME GOPATH GOCACHE
+          source tools/cloud-env.sh
+          [[ "$(go env GOVERSION)" == go1.27.5 ]]
+          python3 tools/package-source.py --version android-ci --out "$W/source.zip"
+          sha256sum "$W/source.zip" | cut -d' ' -f1 > "$W/source.sha"
+          (umask 022; unzip -q "$W/source.zip" -d "$W/source")
+          cd "$W/source/OfflineBridge-android-ci"
+          source tools/cloud-env.sh
+          python3 tools/verify-source-tree.py --archive "$W/source.zip" --tree . --out "$W/source-before.json"
+          python3 -c 'import json,sys; s=json.load(open(sys.argv[1])); assert s["fileCount"]==530 and s["fileManifestSha256"]=="71ad410ddc250edf00ea6317371e5c7c6ae6b7b03f59fe2f51e138554a150aa8" and s["posixModesAndFileBytesMatched"] and s["unexpectedFilesOrDirectories"]==0' "$W/source-before.json"
+          go mod verify
+          bash platform/android/tests/run-safe-files.sh
+          export OB_ANDROID_SIGNING=development OB_DEVELOPMENT_KEYS="$W/development-signing" OB_OUT="$W/build"
+          export OB_ANDROID_TEST_OUT="$W/build/OfflineBridge-native-smoke-test.apk"
+          export VERSION=1.0.0-rc.1 OB_ABIS=android/arm64,android/amd64
+          unset OB_PREBUILT_AAR OB_ZXING_JAR OB_MOBILE_PACKAGE OB_ANDROID_MAIN
+          bash tools/build-android.sh
+          bash qa/android/instrumentation/build-test-apk.sh
+          APK="$OB_OUT/OfflineBridge-$VERSION-android.apk"
+          BT="$ANDROID_HOME/build-tools/36.0.0"
+          "$BT/apksigner" verify --min-sdk-version 26 --verbose --print-certs "$APK" > "$W/product-signature"
+          "$BT/apksigner" verify --min-sdk-version 26 --verbose --print-certs "$OB_ANDROID_TEST_OUT" > "$W/test-signature"
+          "$BT/zipalign" -c -P 16 4 "$APK"
+          "$BT/aapt2" dump badging "$APK" > "$W/badging"
+          python3 - "$APK" <<'PY'
+          from pathlib import Path
+          import os, re, sys, zipfile
+          w=Path(os.environ['W'])
+          texts=[(w/(k+'-signature')).read_text() for k in ('product','test')]
+          fp=r'Signer #1 certificate SHA-256 digest: ([0-9a-f]{64})'
+          assert all(len(re.findall(fp,t))==1 and 'OfflineBridge Development Test Key' in t
+                    and 'Verified using v2 scheme (APK Signature Scheme v2): true' in t
+                    and 'Verified using v3 scheme (APK Signature Scheme v3): true' in t for t in texts)
+          assert re.findall(fp,texts[0])==re.findall(fp,texts[1]),'Instrumentation signer mismatch'
+          badging=(w/'badging').read_text()
+          assert re.search(r"^package: name='org\.offlinebridge\.app'",badging,re.M)
+          assert "sdkVersion:'26'" in badging and "targetSdkVersion:'36'" in badging
+          assert 'application-debuggable' not in badging
+          with zipfile.ZipFile(sys.argv[1]) as apk:
+              assert apk.testzip() is None
+              libs={n.split('/')[1] for n in apk.namelist() if re.fullmatch(r'lib/[^/]+/[^/]+\.so',n)}
+              assert libs=={'arm64-v8a','x86_64'},libs
+          print('APK actual signature, same test signer, min/target SDK, non-debuggable and both ABIs verified.')
+          PY
+          sha256sum "$APK" | cut -d' ' -f1 > "$W/apk.sha"
+          sha256sum "$OB_ANDROID_TEST_OUT" | cut -d' ' -f1 > "$W/test-apk.sha"
+          record build passed
+          # Recover scratch disk space; only this runner's known downloaded archives.
+          rm -f -- "$OB_TOOLS/downloads/"*.zip "$OB_TOOLS/downloads/"*.tar.gz
+          PHASE=boot
+          # These two exact official archives and their independently checked
+          # digests are recorded in qa/android/instrumentation/EMULATOR.md.
+          fetch() {
+            curl -fLsS --retry 2 --max-time 900 --proto '=https' --proto-redir '=https' "$1" -o "$2"
+            [[ "$(stat -c '%s' "$2")" == "$3" ]]
+            printf '%s  %s\n' "$4" "$2" | sha256sum --check --status
+            printf '%s  %s\n' "$5" "$2" | sha1sum --check --status
+          }
+          fetch https://dl.google.com/android/repository/emulator-linux_x64-17302827.zip "$W/emulator.zip" 353694848 \
+            8dc2bcac4b39dc9b20b6245e0e427975fc33b6053580d7752c1353fa90c73d23 353722f5ea175d007df3dab42df06b362f51bead
+          fetch https://dl.google.com/android/repository/sys-img/android/x86_64-34_r04.zip "$W/image.zip" 720747116 \
+            b57f6386af25b0fe5488e77196b43c03778c6760e6f4311611d090391b9cb2b3 5f6a249f9bc3b1b4c459b13ce2eb646c9680bed1
+          mkdir -p "$ANDROID_HOME/system-images/android-34/default"
+          unzip -q "$W/emulator.zip" -d "$ANDROID_HOME"
+          unzip -q "$W/image.zip" -d "$ANDROID_HOME/system-images/android-34/default"
+          IMG="$ANDROID_HOME/system-images/android-34/default/x86_64"
+          EMU="$ANDROID_HOME/emulator/emulator"
+          rm -f -- "$W/emulator.zip" "$W/image.zip"
+          test -s "$IMG/system.img"
+          test -x "$EMU"
+          "$EMU" -version > "$W/emulator-version" 2>&1
+          grep -q '37\.4\.5\.0' "$W/emulator-version"
+          PHASE=kvm
+          "$EMU" -accel-check > "$W/accel" 2>&1
+          grep -qi 'KVM.*usable' "$W/accel"
+          record kvm passed
+          PHASE=boot
+          # Fresh private AVD and private adb server; don't connect to any
+          # device other than this job's emulator. No SDK updater or accounts.
+          export ANDROID_USER_HOME="$W/android-user" ANDROID_AVD_HOME="$W/avd"
+          export ANDROID_EMULATOR_HOME="$W/emulator-home" ANDROID_ADB_SERVER_PORT=5038
+          export ADB_SERVER_SOCKET=tcp:127.0.0.1:5038
+          unset ANDROID_SDK_HOME ANDROID_I_WANT_MY_TCG
+          mkdir -p "$ANDROID_USER_HOME" "$ANDROID_EMULATOR_HOME" "$ANDROID_AVD_HOME/OfflineBridgeCI.avd"
+          printf 'avd.ini.encoding=UTF-8\npath=%s\npath.rel=OfflineBridgeCI.avd\ntarget=android-34\n' \
+            "$ANDROID_AVD_HOME/OfflineBridgeCI.avd" > "$ANDROID_AVD_HOME/OfflineBridgeCI.ini"
+          cat > "$ANDROID_AVD_HOME/OfflineBridgeCI.avd/config.ini" <<'AVD'
+          AvdId=OfflineBridgeCI
+          avd.ini.encoding=UTF-8
+          avd.ini.displayname=OfflineBridge CI
+          abi.type=x86_64
+          tag.id=default
+          tag.display=Default
+          image.sysdir.1=system-images/android-34/default/x86_64/
+          PlayStore.enabled=false
+          hw.cpu.arch=x86_64
+          hw.cpu.ncore=2
+          hw.gpu.enabled=yes
+          hw.gpu.mode=swiftshader
+          hw.camera.front=none
+          hw.camera.back=none
+          hw.audioInput=no
+          hw.keyboard=yes
+          hw.ramSize=2048
+          hw.lcd.width=1080
+          hw.lcd.height=2160
+          hw.lcd.density=420
+          vm.heapSize=256
+          disk.dataPartition.size=4G
+          showDeviceFrame=no
+          AVD
+          ADB="$ANDROID_HOME/platform-tools/adb"; export ADB
+          "$ADB" start-server > "$W/adb-server" 2>&1
+          "$EMU" -avd OfflineBridgeCI -port 5584 -accel on -gpu swiftshader -feature -Vulkan \
+            -no-window -no-audio -no-metrics -no-snapshot -wipe-data -no-boot-anim \
+            > "$W/emulator.log" 2>&1 & EMUPID=$!
+          timeout 240 "$ADB" -s "$SERIAL" wait-for-device
+          ready=false
+          for _ in $(seq 1 90); do
+            kill -0 "$EMUPID"
+            if [[ "$(timeout 5 "$ADB" -s "$SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]] &&
+               timeout 8 "$ADB" -s "$SERIAL" shell pm path android >/dev/null 2>&1; then ready=true; break; fi
+            sleep 2
+          done
+          [[ "$ready" == true ]]
+          [[ "$(timeout 10 "$ADB" -s "$SERIAL" shell getprop ro.kernel.qemu | tr -d '\r')" == 1 ]]
+          [[ "$(timeout 10 "$ADB" -s "$SERIAL" shell getprop ro.build.version.sdk | tr -d '\r')" == 34 ]]
+          [[ "$(timeout 10 "$ADB" -s "$SERIAL" shell getprop ro.product.cpu.abi | tr -d '\r')" == x86_64 ]]
+          timeout 10 "$ADB" -s "$SERIAL" shell input keyevent KEYCODE_WAKEUP
+          timeout 10 "$ADB" -s "$SERIAL" shell wm dismiss-keyguard
+          record boot passed
+          PHASE=install
+          timeout 90 "$ADB" -s "$SERIAL" install "$APK"
+          timeout 90 "$ADB" -s "$SERIAL" install "$OB_ANDROID_TEST_OUT"
+          timeout 10 "$ADB" -s "$SERIAL" shell pm path org.offlinebridge.app >/dev/null
+          timeout 10 "$ADB" -s "$SERIAL" shell pm path org.offlinebridge.app.qa >/dev/null
+          record install passed
+          # Parse the actual separate instrumentation package's final result,
+          # not simply adb's exit status or one intermediate marker.
+          cat > "$W/validate.py" <<'PY'
+          import os,pathlib,re,sys
+          w=pathlib.Path(os.environ['W']);mode=sys.argv[1]
+          if mode=='base':
+              text=(w/'base.log').read_text(errors='replace')
+              markers='KEYSTORE_CANARY_PASS ANDROID_ENGINE_KEYSTORE_REOPEN_PASS ANDROID_OFFLINE_NATIVE_QR_PASS ANDROID_PRIVATE_MIRROR_FS_PASS'.split()
+          else:
+              files=list((w/'virtual').glob('virtual-instrumentation-*.txt'))
+              assert len(files)==1
+              text=files[0].read_text(errors='replace')
+              markers='VIRTUAL_PAIR_PASS ANDROID_TO_HOST_PASS HOST_TO_ANDROID_PASS SYNC_COMMON_BASELINE_PASS ANDROID_LINKED_FOLDER_REPLACE_RESTORE_PASS ANDROID_OUTBOUND_SYNC_TRANSFER_PASS ANDROID_LOCAL_RECOVERY_AND_EXCLUSIONS_PASS'.split()
+              host=(w/'virtual-run.log').read_text(errors='replace')
+              for h in ['HOST_RECEIVED_32768_SHA256','HOST_LINKED_FOLDER_ADD_SHA256','HOST_MATCHING_EXCLUDED_PATHS_PRESERVED','VIRTUAL_ANDROID_HOST_BACKEND_PASS']:
+                  assert re.search(r'^'+h+r'(?:\s|$)',host,re.M),h
+          for m in markers:
+              assert re.search(r'^INSTRUMENTATION_STATUS: phase='+m+r'\s*$',text,re.M),m
+          assert re.search(r'^INSTRUMENTATION_RESULT: result=ANDROID_NATIVE_SMOKE_PASS\s*$',text,re.M)
+          assert not re.search(r'^INSTRUMENTATION_RESULT: result=.*FAIL',text,re.M)
+          assert re.search(r'^INSTRUMENTATION_CODE: -1\s*$',text,re.M)
+          values=re.findall(r'^INSTRUMENTATION_RESULT: checks=(\d+)\s*$',text,re.M)
+          assert len(values)==1 and int(values[0])>0
+          (w/(mode+'.count')).write_text(values[0]+'\n')
+          print(mode+' assertions passed: '+values[0])
+          PY
+          failed=0
+          stop_fixture() {
+            timeout 15 "$ADB" -s "$SERIAL" shell am force-stop org.offlinebridge.app &&
+            timeout 15 "$ADB" -s "$SERIAL" shell am force-stop org.offlinebridge.app.qa
+          }
+          PHASE=base
+          if stop_fixture && timeout 360 "$ADB" -s "$SERIAL" shell am instrument -w -e runTag baseCI -e qrScenario true \
+            org.offlinebridge.app.qa/.NativeSmoke > "$W/base.log" 2>&1 &&
+            python3 "$W/validate.py" base; then record base passed; else record base failed; failed=1; fi
+          PHASE=advanced
+          if stop_fixture && OB_SKIP_MIRROR=true OB_ANDROID_SYNC_SCENARIO=true OB_ANDROID_ADVANCED_SCENARIO=true \
+            OB_ANDROID_QR_SCENARIO=false OB_ANDROID_QA_OUT="$W/virtual" OB_ANDROID_EMULATOR_SERIAL="$SERIAL" \
+            timeout 2100 bash qa/android/instrumentation/run-virtual.sh > "$W/virtual-run.log" 2>&1 &&
+            python3 "$W/validate.py" advanced; then record advanced passed; else record advanced failed; failed=1; fi
+          # Actual Activity UI, separate from backend instrumentation and
+          # never inferred from its loopback HTTP assertions.
+          PHASE=native-ui
+          if stop_fixture && timeout 30 "$ADB" -s "$SERIAL" shell am start -W -n org.offlinebridge.app/.MainActivity > "$W/start.log" 2>&1; then
+            cat > "$W/ui-check.py" <<'PY'
+          import itertools, os, re, subprocess, sys, time, xml.etree.ElementTree as ET
+          A=[os.environ['ADB'],'-s',os.environ['SERIAL']]
+          P='org.offlinebridge.app'
+          counter=itertools.count(1)
+          def adb(*args,timeout=12):
+              return subprocess.run(A+list(args),check=True,timeout=timeout,stdout=subprocess.PIPE,stderr=subprocess.PIPE).stdout
+          def snap():
+              # Delete only our own fresh scratch XML each time. Never read
+              # stale dumps, print trees, or treat another app as success.
+              path='/sdcard/offlinebridge-ci-'+str(next(counter))+'.xml'
+              try:
+                  adb('shell','uiautomator','dump',path)
+                  return ET.fromstring(adb('exec-out','cat',path))
+              except (OSError,subprocess.SubprocessError,ET.ParseError):
+                  return ET.Element('empty')
+              finally:
+                  try: adb('shell','rm','-f',path)
+                  except (OSError,subprocess.SubprocessError): pass
+          def nodes(root):
+              return [n for n in root.iter('node') if n.get('package')==P]
+          def labels(root):
+              return {n.get(k,'') for n in nodes(root) for k in ('text','content-desc')}
+          def wait(predicate,what,seconds=90):
+              end=time.monotonic()+seconds
+              while time.monotonic()<end:
+                  root=snap()
+                  if predicate(root): return root
+                  time.sleep(1)
+              raise RuntimeError('UI verification timed out at '+what)
+          def has(*terms):
+              return lambda r: all(t in labels(r) for t in terms)
+          def tap(label,attr=None):
+              root=wait(lambda r:any((n.get(attr,'') if attr else n.get('text','')).casefold()==label.casefold()
+                           and n.get('enabled')=='true' for n in nodes(r)),label)
+              for n in nodes(root):
+                  if (n.get(attr,'') if attr else n.get('text','')).casefold()!=label.casefold() or n.get('enabled')!='true': continue
+                  points=list(map(int,re.findall(r'\d+',n.get('bounds',''))))
+                  if len(points)==4 and points[2]>points[0] and points[3]>points[1]:
+                      adb('shell','input','tap',str((points[0]+points[2])//2),str((points[1]+points[3])//2));return
+              raise RuntimeError('No enabled target at '+label)
+          try:
+              if sys.argv[1]=='native':
+                  wait(lambda r:has('Native transfer mode','Your devices')(r) and
+                       any(v.startswith('Local workspace ready ·') for v in labels(r)),'authenticated native startup')
+                  tap('Inbox','content-desc');wait(has('Nothing awaiting approval','Save received files'),'Inbox')
+                  tap('Send','content-desc');wait(has('Send files','Choose documents…'),'Send')
+              else:
+                  tap('Settings')
+                  for _ in range(5):
+                      if 'Open full workspace' in labels(snap()):break
+                      adb('shell','input','swipe','540','1750','540','600','400')
+                  tap('Open full workspace');tap('Open once')
+                  def actual_web(root):
+                      return any(n.get('class','').endswith('WebView') and
+                          has('OfflineBridge transfer desk','Preferences','Local service ready','Transfer desk')(n)
+                          for n in nodes(root))
+                  wait(actual_web,'authenticated rich WebView',120)
+              print('Synthetic '+sys.argv[1]+' UI assertions passed.')
+          except (RuntimeError,OSError,subprocess.SubprocessError):
+              # No raw exceptions may serialize command arguments or XML.
+              print('Synthetic '+sys.argv[1]+' UI verification failed.',file=sys.stderr)
+              sys.exit(1)
+          PY
+            if timeout 600 python3 "$W/ui-check.py" native; then record native-ui passed; else record native-ui failed; failed=1; fi
+            PHASE=webview
+            if timeout 480 python3 "$W/ui-check.py" web; then record webview passed; else record webview failed; failed=1; fi
+          else
+            record native-ui failed
+            record webview failed
+            failed=1
+          fi
+          PHASE=source-after
+          python3 tools/verify-source-tree.py --archive "$W/source.zip" --tree . --out "$W/source-after.json"
+          cmp "$W/source-before.json" "$W/source-after.json"
+          record source-after passed
+          PHASE=runtime
+          exit "$failed"
+      - name: Preserve aggregate-only verification evidence
+        if: always() && !cancelled()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: OfflineBridge-Android-emulator-summary
+          path: ${{ runner.temp }}/offlinebridge-android-summary/summary.json
+          if-no-files-found: error
+          retention-days: 3
+          include-hidden-files: false

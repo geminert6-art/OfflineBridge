@@ -11,7 +11,8 @@ HEX=re.compile(r'^[a-f0-9]{64}$')
 SAFE_FILE=re.compile(r'^[A-Za-z0-9][A-Za-z0-9_.+-]{0,159}$')
 GO_LICENSES={'github.com/skip2/go-qrcode':('MIT','Copyright (c) 2014 Tom Harwood'),
              'golang.org/x/mobile':('BSD-3-Clause','Copyright 2009 The Go Authors.'),
-             'golang.org/x/sys':('BSD-3-Clause','Copyright 2009 The Go Authors.')}
+             'golang.org/x/sys':('BSD-3-Clause','Copyright 2009 The Go Authors.'),
+             'golang.org/x/text':('BSD-3-Clause','Copyright 2009 The Go Authors.')}
 WEB={'qrcode-generator':('2.0.4','MIT','qrcode.mjs'),
      'jsQR':('1.4.0','Apache-2.0','jsqr.js')}
 ZXING=('com.google.zxing:core','3.5.3','Apache-2.0','8d8064c1636fdaef7189dd9055c7d59950a8940a12f2293956446ec3c109fd82')

@@ -28,7 +28,7 @@ done
 "$lipo" -create "$work/core-arm64" "$work/core-x86_64" -output "$app/Contents/Helpers/offlinebridge-core"
 "$lipo" -create "$work/shell-arm64" "$work/shell-x86_64" -output "$app/Contents/MacOS/OfflineBridge"
 for binary in "$app/Contents/MacOS/OfflineBridge" "$app/Contents/Helpers/offlinebridge-core"; do
-  "$lipo" -verify_arch arm64 x86_64 "$binary"
+  "$lipo" "$binary" -verify_arch arm64 x86_64
 done
 "$swift" -swift-version 5 -O -sdk "$sdk" "$mac/icon.swift" -o "$work/make-icon"
 "$work/make-icon" "$work/source.png"

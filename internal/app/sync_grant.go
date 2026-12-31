@@ -47,20 +47,23 @@ func canonicalRoot(path string) (string, error) {
 	if filepath.VolumeName(root)+string(os.PathSeparator) == root || root == string(os.PathSeparator) {
 		return "", errors.New("select a specific folder, not an entire disk")
 	}
-	info, err := os.Lstat(root)
-	if err != nil {
+	if err := validateSelectedRoot(root, path); err != nil {
 		return "", err
-	}
-	if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
-		return "", errors.New("selected folder must be a real directory")
-	}
-	if e := validateLocalRootParents(root, info); e != nil {
-		return "", e
 	}
 	return root, nil
 }
 
+// All callers use this relation to *exclude* a protected overlap. If an
+// existing directory cannot be identified, never treat it as outside.
 func inside(root, path string) bool {
+	root, err := directoryComparisonName(root)
+	if err != nil {
+		return true
+	}
+	path, err = directoryComparisonName(path)
+	if err != nil {
+		return true
+	}
 	r, err := filepath.Rel(root, path)
 	return err == nil && r != ".." && !strings.HasPrefix(r, ".."+string(os.PathSeparator)) && !filepath.IsAbs(r)
 }

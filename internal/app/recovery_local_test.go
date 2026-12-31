@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -67,6 +68,13 @@ func TestLocalRecoveryRechecksExactRootAndSafeOverlap(t *testing.T) {
 	base := t.TempDir()
 	root := filepath.Join(base, "scope ")
 	ordinary := filepath.Join(base, "scope")
+	// Win32 strips trailing spaces from conventional directory paths; it
+	// cannot create these two literal names as distinct ordinary directories.
+	// Still exercise the full recovery/overlap/replacement contract on Windows
+	// with distinct valid paths. Unix retains the exact trailing-space test.
+	if runtime.GOOS == "windows" {
+		root = filepath.Join(base, "scope selected")
+	}
 	remote := t.TempDir()
 	for _, p := range []string{root, ordinary} {
 		if e := os.Mkdir(p, 0700); e != nil {

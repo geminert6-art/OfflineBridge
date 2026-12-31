@@ -12,8 +12,11 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// Bind a persistent grant to its volume, inode and birth time, not its
-// path or ctime (ctime can change merely because directory contents changed).
+// Bind a persistent folder grant OR retained-version object to its volume,
+// inode, birth time and generation, not its path or ctime. Despite the
+// historical helper name, archive, apply and recovery also bind open regular
+// files to native object IDs. DirectoryIdentity and the safe-open callers
+// independently enforce the expected type and refuse symlinks.
 func directoryID(f *os.File) (string, error) {
 	var st unix.Stat_t
 	err := unix.Fstat(int(f.Fd()), &st)
@@ -21,8 +24,14 @@ func directoryID(f *os.File) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if st.Mode&unix.S_IFMT != unix.S_IFDIR || st.Ino == 0 {
+	if st.Ino == 0 {
 		return "", ErrGrantReplaced
+	}
+	switch st.Mode & unix.S_IFMT {
+	case unix.S_IFDIR, unix.S_IFREG:
+		// Both selected roots and retained-version objects use this identity.
+	default:
+		return "", ErrSpecialFile
 	}
 	return fmt.Sprintf("darwin-v1:%x:%x:%x:%x:%x", uint32(st.Dev), st.Ino, st.Btim.Sec, st.Btim.Nsec, st.Gen), nil
 }

@@ -123,20 +123,30 @@ jobs:
           from pathlib import Path
           import os, re, sys, zipfile
           w=Path(os.environ['W'])
-          texts=[(w/(k+'-signature')).read_text() for k in ('product','test')]
-          fp=r'Signer #1 certificate SHA-256 digest: ([0-9a-f]{64})'
-          assert all(len(re.findall(fp,t))==1 and 'OfflineBridge Development Test Key' in t
-                    and 'Verified using v2 scheme (APK Signature Scheme v2): true' in t
-                    and 'Verified using v3 scheme (APK Signature Scheme v3): true' in t for t in texts)
-          assert re.findall(fp,texts[0])==re.findall(fp,texts[1]),'Instrumentation signer mismatch'
+          def require(ok, field):
+              if not ok:
+                  sys.exit('APK verification failed: '+field)
+          fingerprints=[]
+          for kind in ('product','test'):
+              t=(w/(kind+'-signature')).read_text()
+              fps=re.findall(r'^Signer #1 certificate SHA-256 digest: ([0-9a-f]{64})\s*$',t,re.M)
+              require(len(fps)==1,kind+' signer digest')
+              require('OfflineBridge Development Test Key' in t,kind+' development signer')
+              require('Verified using v2 scheme (APK Signature Scheme v2): true' in t,kind+' v2 scheme')
+              require('Verified using v3 scheme (APK Signature Scheme v3): true' in t,kind+' v3 scheme')
+              fingerprints.append(fps[0])
+          require(fingerprints[0]==fingerprints[1],'instrumentation signer mismatch')
           badging=(w/'badging').read_text()
-          assert re.search(r"^package: name='org\.offlinebridge\.app'",badging,re.M)
-          assert "sdkVersion:'26'" in badging and "targetSdkVersion:'36'" in badging
-          assert 'application-debuggable' not in badging
+          require(bool(re.search(r"^package: name='org\.offlinebridge\.app'",badging,re.M)),'product package name')
+          # SDK build-tools 36 aapt2 emits minSdkVersion (capital S), not
+          # the older aapt sdkVersion label. Match complete unique fields.
+          require(re.findall(r"^minSdkVersion:\s*'(\d+)'\s*$",badging,re.M)==['26'],'minSdkVersion must be 26')
+          require(re.findall(r"^targetSdkVersion:\s*'(\d+)'\s*$",badging,re.M)==['36'],'targetSdkVersion must be 36')
+          require('application-debuggable' not in badging,'product must not be debuggable')
           with zipfile.ZipFile(sys.argv[1]) as apk:
-              assert apk.testzip() is None
+              require(apk.testzip() is None,'APK ZIP CRC')
               libs={n.split('/')[1] for n in apk.namelist() if re.fullmatch(r'lib/[^/]+/[^/]+\.so',n)}
-              assert libs=={'arm64-v8a','x86_64'},libs
+              require(libs=={'arm64-v8a','x86_64'},'required APK ABIs arm64-v8a and x86_64')
           print('APK actual signature, same test signer, min/target SDK, non-debuggable and both ABIs verified.')
           PY
           sha256sum "$APK" | cut -d' ' -f1 > "$W/apk.sha"

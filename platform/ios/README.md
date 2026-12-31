@@ -56,7 +56,9 @@ certification. See the project's verification record for actual test results.
 - Going to the background pauses this app's network engine; a transfer may
   need **Retry** after return. There is no permanent background transfer
   service, no advertising over AirDrop, and no hidden wake lock. The app
-  switcher shows a privacy cover instead of the transfer desk.
+  switcher shows a privacy cover instead of the transfer desk. If startup or
+  the private web workspace fails to become ready, the launcher offers a
+  retry with a fresh local session rather than an endless loading screen.
 
 ## Security boundaries
 

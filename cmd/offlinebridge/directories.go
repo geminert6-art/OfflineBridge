@@ -106,5 +106,5 @@ func checkInbox(state, inbox string) error {
 	if containsPath(s, resolved) || containsPath(resolved, s) {
 		return errors.New("receive folder and private app state folder must not overlap")
 	}
-	return nil
+	return nativeInboxCheck(state, path, len(tail) == 0)
 }

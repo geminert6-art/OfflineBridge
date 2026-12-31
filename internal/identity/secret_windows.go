@@ -65,5 +65,5 @@ func dpapi(data []byte, decrypt bool) ([]byte, error) {
 // Windows always uses current-user DPAPI. The callback API exists on all
 // platforms so mobile bindings can compile portable interfaces.
 func SetSecretProtector(protect, unprotect func([]byte) ([]byte, error)) error {
-	return errors.New("external identity protection is supported only on Android")
+	return errors.New("external identity protection is supported only on Android and iOS")
 }

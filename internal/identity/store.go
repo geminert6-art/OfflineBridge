@@ -4,6 +4,7 @@
 package identity
 
 import (
+	"bytes"
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/sha256"
@@ -20,6 +21,7 @@ import (
 	"math/big"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -139,6 +141,7 @@ func Open(dir, name string) (*Store, error) {
 	}
 	s := &Store{dir: dir, peers: make(map[string]Device), now: time.Now}
 	raw, err := readPrivate(filepath.Join(dir, identityFile))
+	legacyMac := false
 	if errors.Is(err, os.ErrNotExist) {
 		var data diskIdentity
 		data, err = newIdentity(time.Now())
@@ -154,10 +157,16 @@ func Open(dir, name string) (*Store, error) {
 			return nil, fmt.Errorf("protect identity: %w", err)
 		}
 		if err = writeAtomic(dir, identityFile, protected); err != nil {
+			discardNewSecret(protected)
 			return nil, fmt.Errorf("persist identity: %w", err)
 		}
 	} else if err != nil {
 		return nil, fmt.Errorf("load identity: %w", err)
+	} else if runtime.GOOS == "darwin" && bytes.HasPrefix(bytes.TrimSpace(raw), []byte("{")) {
+		// Before the first native Apple release, the portable Go CLI stored a
+		// private JSON identity. Migrate only after the entire keypair, signature and
+		// validity interval below are verified. Never replace it on Keychain failure.
+		legacyMac = true
 	} else {
 		raw, err = unprotectSecret(raw)
 		if err != nil {
@@ -193,6 +202,16 @@ func Open(dir, name string) (*Store, error) {
 	now := time.Now()
 	if now.Before(cert.NotBefore) || now.After(cert.NotAfter) {
 		return nil, errors.New("local identity certificate outside validity period; do not regenerate automatically")
+	}
+	if legacyMac {
+		protected, err := protectSecret(raw)
+		if err != nil {
+			return nil, fmt.Errorf("migrate old identity to macOS Keychain (original retained): %w", err)
+		}
+		if err = writeAtomic(dir, identityFile, protected); err != nil {
+			discardNewSecret(protected)
+			return nil, fmt.Errorf("persist migrated macOS Keychain reference (original retained): %w", err)
+		}
 	}
 	s.cert = tls.Certificate{Certificate: [][]byte{data.Certificate}, PrivateKey: key, Leaf: cert}
 	s.local = Device{ID: FingerprintDER(data.Certificate), Name: name}
@@ -446,14 +465,35 @@ func readPrivate(path string) ([]byte, error) {
 	if info.Size() > maxStateBytes {
 		return nil, errors.New("oversized state file")
 	}
-	if err = os.Chmod(path, 0600); err != nil {
-		return nil, err
-	}
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
+	actual, e := f.Stat()
+	if e != nil {
+		return nil, e
+	}
+	again, e := os.Lstat(path)
+	if e != nil {
+		return nil, e
+	}
+	if !actual.Mode().IsRegular() || !again.Mode().IsRegular() || !os.SameFile(info, actual) || !os.SameFile(actual, again) {
+		return nil, errors.New("state file changed while opening")
+	}
+	if err = checkPrivateStateFile(actual); err != nil {
+		return nil, err
+	}
+	if runtime.GOOS == "windows" {
+		// Retain the original Windows attribute behavior (read-only handles
+		// cannot set attributes for a file marked DOS read-only).
+		err = os.Chmod(path, 0600)
+	} else {
+		err = f.Chmod(0600)
+	}
+	if err != nil {
+		return nil, err
+	}
 	buf, err := io.ReadAll(io.LimitReader(f, maxStateBytes+1))
 	if err != nil {
 		return nil, err

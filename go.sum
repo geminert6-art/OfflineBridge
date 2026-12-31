@@ -4,3 +4,5 @@ golang.org/x/mobile v0.0.0-20261210021432-8278c22f72ca h1:xz9MSnb3ndhg4O3h7V/Frt
 golang.org/x/mobile v0.0.0-20261210021432-8278c22f72ca/go.mod h1:+kazAhJhRxq6BWlzw4l2nLuS4pCR/7hgitl6kwjvi+s=
 golang.org/x/sys v0.51.0 h1:GiQbI5SIsPK6ijvHbEJTccHfVpu1NeUOzk2I0ojkU/s=
 golang.org/x/sys v0.51.0/go.mod h1:hNLxWAXmnKAxqDtdwIYC4bM9oQPEecfsnNMuSxOs3og=
+golang.org/x/text v0.37.0 h1:Cqjiwd9eSg8e0QAkyCaQTNHFIIzWtidPahFWR83rTrc=
+golang.org/x/text v0.37.0/go.mod h1:a5sjxXGs9hsn/AJVwuElvCAo9v8QYLzvavO5z2PiM38=

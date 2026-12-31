@@ -14,6 +14,7 @@ golang.org/x/mobile@v0.0.0-20261210021432-8278c22f72ca — LICENSE
 golang.org/x/mod@v0.44.0 — LICENSE
 golang.org/x/sync@v0.25.0 — LICENSE
 golang.org/x/sys@v0.51.0 — LICENSE
+golang.org/x/text@v0.37.0 — LICENSE
 golang.org/x/tools/go/expect@v0.1.1-deprecated — LICENSE
 golang.org/x/tools/go/packages/packagestest@v0.1.1-deprecated — LICENSE
 golang.org/x/tools@v0.54.0 — LICENSE
@@ -58,6 +59,7 @@ golang.org/x/mobile@v0.0.0-20261210021432-8278c22f72ca — PATENTS
 golang.org/x/mod@v0.44.0 — PATENTS
 golang.org/x/sync@v0.25.0 — PATENTS
 golang.org/x/sys@v0.51.0 — PATENTS
+golang.org/x/text@v0.37.0 — PATENTS
 golang.org/x/tools@v0.54.0 — PATENTS
 ========================================================================
 

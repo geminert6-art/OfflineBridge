@@ -18,7 +18,7 @@ type relativeNTName struct {
 	ReplaceIfExists byte
 	Directory       windows.Handle
 	Bytes           uint32
-	Name            [256]uint16
+	Name            [windows.MAX_PATH]uint16
 }
 
 func setRelativeName(source windows.Handle, parent windows.Handle, name string, class uint32) error {
@@ -34,8 +34,12 @@ func setRelativeName(source windows.Handle, parent windows.Handle, name string, 
 	info.Bytes = uint32((len(wide) - 1) * 2)
 	copy(info.Name[:], wide)
 	var ios windows.IO_STATUS_BLOCK
-	size := uint32(unsafe.Offsetof(info.Name)) + info.Bytes
-	err = windows.NtSetInformationFile(source, &ios, (*byte)(unsafe.Pointer(&info)), size, class)
+	// The NT call takes a *buffer* length separately from FileNameLength.
+	// A single WCHAR fits before the end of the padded native header; using
+	// just its offset + 2 is therefore too short on both 32- and 64-bit NT.
+	// As in Go's windows.Linkat/Renameat, pass the full zeroed structure;
+	// Bytes still describes just the UTF-16 filename, excluding its NUL.
+	err = windows.NtSetInformationFile(source, &ios, (*byte)(unsafe.Pointer(&info)), uint32(unsafe.Sizeof(info)), class)
 	if status, ok := err.(windows.NTStatus); ok {
 		return status.Errno()
 	}

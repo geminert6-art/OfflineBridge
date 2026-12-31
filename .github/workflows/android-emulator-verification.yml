@@ -35,8 +35,8 @@ jobs:
           REPORT="$RUNNER_TEMP/offlinebridge-android-summary"
           mkdir "$REPORT"
           ROWS="$W/results.tsv"; touch "$ROWS"
-          PHASE=source; EMUPID=; ADB=; SERIAL=emulator-5584
-          export W REPORT COMMIT TREE ROWS SERIAL
+          PHASE=source; BOOT_STEP=not-started; EMUPID=; ADB=; SERIAL=emulator-5584
+          export W REPORT COMMIT TREE ROWS SERIAL BOOT_STEP
           record() { printf '%s\t%s\n' "$1" "$2" >> "$ROWS"; printf '%s: %s\n' "$1" "$2"; }
           cleanup() {
             rc=$?
@@ -62,6 +62,9 @@ jobs:
                 'runner':'ubuntu-24.04','emulator':'37.4.5.0 build 17302827','androidImage':'AOSP API34 default x86_64 revision 4',
                 'signing':'ephemeral development key','phases':{k:phases.get(k,'not-run') for k in expected}}
           data['passed']=int(sys.argv[1])==0 and all(data['phases'][k]=='passed' for k in expected)
+          data['lastBootStep']=os.environ.get('BOOT_STEP','not-started')
+          diagnostics=w/'boot-diagnostics.jsonl'
+          if diagnostics.is_file(): data['bootDiagnostics']=[json.loads(v) for v in diagnostics.read_text().splitlines()]
           for label in ('source','apk','test-apk'):
               p=w/(label+'.sha')
               if p.is_file():
@@ -155,6 +158,67 @@ jobs:
           # Recover scratch disk space; only this runner's known downloaded archives.
           rm -f -- "$OB_TOOLS/downloads/"*.zip "$OB_TOOLS/downloads/"*.tar.gz
           PHASE=boot
+          boot_step() { BOOT_STEP="$1"; export BOOT_STEP; printf 'Android boot: %s\n' "$BOOT_STEP"; }
+          # Diagnostics examine only the pinned official tools' private logs.
+          # Recover a normal missing Ubuntu runtime library only when the
+          # actual loader names an allowlisted SONAME. Never install a path or
+          # package name derived from arbitrary tool output.
+          cat > "$W/loader-diagnostic.py" <<'PY'
+          import json,os,pathlib,re,sys
+          w=pathlib.Path(os.environ['W'])
+          step,code,log=sys.argv[1:4]
+          text=pathlib.Path(log).read_text(errors='replace')
+          allowed={'libX11.so.6':'libx11-6','libpulse.so.0':'libpulse0',
+                   'libX11-xcb.so.1':'libx11-xcb1','libxcb.so.1':'libxcb1',
+                   'libGL.so.1':'libgl1','libxkbcommon.so.0':'libxkbcommon0'}
+          pattern=r'error while loading shared libraries:\s*(lib[A-Za-z0-9_.+\-]{1,64}\.so(?:\.[A-Za-z0-9_.+\-]{1,16})?):'
+          missing=sorted(set(re.findall(pattern,text)))
+          event={'step':step,'exitCode':int(code),'category':'unclassified-host-runtime'}
+          if missing:
+              event['category']='missing-shared-library'
+              event['missingLibraries']=missing
+          elif re.search(r"GLIBC_[0-9.]+[\x27\x60]? not found",text):
+              event['category']='incompatible-host-libc'
+          elif 'Permission denied' in text: event['category']='permission-denied'
+          elif 'No such file or directory' in text: event['category']='missing-runtime-file'
+          elif int(code)==124: event['category']='boot-timeout'
+          packages=sorted({allowed[v] for v in missing}) if int(code)==127 and missing and all(v in allowed for v in missing) else []
+          if packages:
+              event['allowedUbuntuPackages']=packages
+          with (w/'boot-diagnostics.jsonl').open('a') as f: f.write(json.dumps(event,sort_keys=True)+'\n')
+          (w/'runtime-packages').write_text(''.join(p+'\n' for p in packages))
+          print(json.dumps(event,sort_keys=True))
+          PY
+          diagnose() { python3 "$W/loader-diagnostic.py" "$BOOT_STEP" "$1" "$2"; }
+          repair_loader() {
+            [[ -s "$W/runtime-packages" ]] || return 1
+            local packages=()
+            mapfile -t packages < "$W/runtime-packages"
+            # Only the fixed runtime package map emitted by the parser.
+            for package in "${packages[@]}"; do
+              case "$package" in libx11-6|libpulse0|libx11-xcb1|libxcb1|libgl1|libxkbcommon0) ;; *) return 1;; esac
+            done
+            printf 'Installing missing verified Ubuntu runtime libraries: %s\n' "${packages[*]}"
+            if ! timeout 180 sudo apt-get update > "$W/runtime-apt-update" 2>&1; then
+              echo 'Ubuntu package index update failed.' >&2; return 1
+            fi
+            if ! timeout 180 sudo apt-get install -y --no-install-recommends "${packages[@]}" > "$W/runtime-apt-install" 2>&1; then
+              echo 'Verified missing Ubuntu runtime package installation failed.' >&2; return 1
+            fi
+          }
+          checked_runtime() {
+            local step="$1" log="$2" rc
+            shift 2
+            boot_step "$step"
+            if "$@" > "$log" 2>&1; then return 0; else rc=$?; fi
+            diagnose "$rc" "$log" || return "$rc"
+            if [[ "$rc" == 127 ]] && repair_loader; then
+              boot_step "$step-retry"
+              if "$@" > "$log" 2>&1; then return 0; else rc=$?; fi
+              diagnose "$rc" "$log" || :
+            fi
+            return "$rc"
+          }
           # These two exact official archives and their independently checked
           # digests are recorded in qa/android/instrumentation/EMULATOR.md.
           fetch() {
@@ -163,27 +227,39 @@ jobs:
             printf '%s  %s\n' "$4" "$2" | sha256sum --check --status
             printf '%s  %s\n' "$5" "$2" | sha1sum --check --status
           }
+          boot_step download-emulator
           fetch https://dl.google.com/android/repository/emulator-linux_x64-17302827.zip "$W/emulator.zip" 353694848 \
             8dc2bcac4b39dc9b20b6245e0e427975fc33b6053580d7752c1353fa90c73d23 353722f5ea175d007df3dab42df06b362f51bead
+          boot_step download-system-image
           fetch https://dl.google.com/android/repository/sys-img/android/x86_64-34_r04.zip "$W/image.zip" 720747116 \
             b57f6386af25b0fe5488e77196b43c03778c6760e6f4311611d090391b9cb2b3 5f6a249f9bc3b1b4c459b13ce2eb646c9680bed1
           mkdir -p "$ANDROID_HOME/system-images/android-34/default"
+          boot_step extract-emulator
           unzip -q "$W/emulator.zip" -d "$ANDROID_HOME"
+          boot_step extract-system-image
           unzip -q "$W/image.zip" -d "$ANDROID_HOME/system-images/android-34/default"
           IMG="$ANDROID_HOME/system-images/android-34/default/x86_64"
           EMU="$ANDROID_HOME/emulator/emulator"
           rm -f -- "$W/emulator.zip" "$W/image.zip"
+          boot_step verify-pinned-layout
           test -s "$IMG/system.img"
           test -x "$EMU"
-          "$EMU" -version > "$W/emulator-version" 2>&1
-          grep -q '37\.4\.5\.0' "$W/emulator-version"
+          test -x "$ANDROID_HOME/emulator/qemu/linux-x86_64/qemu-system-x86_64-headless"
+          checked_runtime launcher-version "$W/emulator-version" timeout 30 "$EMU" -version
+          if ! grep -q '37\.4\.5\.0 (build_id 17302827)' "$W/emulator-version"; then
+            echo 'Pinned official emulator version/build did not match.' >&2; exit 1
+          fi
+          echo 'Pinned emulator launcher version verified.'
           PHASE=kvm
-          "$EMU" -accel-check > "$W/accel" 2>&1
-          grep -qi 'KVM.*usable' "$W/accel"
+          checked_runtime kvm-accel-check "$W/accel" timeout 30 "$EMU" -accel-check
+          if ! grep -qi 'KVM.*usable' "$W/accel"; then
+            echo 'KVM check did not explicitly report usable hardware acceleration.' >&2; exit 1
+          fi
           record kvm passed
           PHASE=boot
           # Fresh private AVD and private adb server; don't connect to any
           # device other than this job's emulator. No SDK updater or accounts.
+          boot_step configure-fresh-avd
           export ANDROID_USER_HOME="$W/android-user" ANDROID_AVD_HOME="$W/avd"
           export ANDROID_EMULATOR_HOME="$W/emulator-home" ANDROID_ADB_SERVER_PORT=5038
           export ADB_SERVER_SOCKET=tcp:127.0.0.1:5038
@@ -217,24 +293,48 @@ jobs:
           showDeviceFrame=no
           AVD
           ADB="$ANDROID_HOME/platform-tools/adb"; export ADB
-          "$ADB" start-server > "$W/adb-server" 2>&1
-          "$EMU" -avd OfflineBridgeCI -port 5584 -accel on -gpu swiftshader -feature -Vulkan \
-            -no-window -no-audio -no-metrics -no-snapshot -wipe-data -no-boot-anim \
-            > "$W/emulator.log" 2>&1 & EMUPID=$!
-          timeout 240 "$ADB" -s "$SERIAL" wait-for-device
-          ready=false
-          for _ in $(seq 1 90); do
-            kill -0 "$EMUPID"
-            if [[ "$(timeout 5 "$ADB" -s "$SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]] &&
-               timeout 8 "$ADB" -s "$SERIAL" shell pm path android >/dev/null 2>&1; then ready=true; break; fi
-            sleep 2
-          done
-          [[ "$ready" == true ]]
+          checked_runtime adb-start "$W/adb-server" timeout 30 "$ADB" start-server
+          launch_guest() {
+            "$EMU" -avd OfflineBridgeCI -port 5584 -accel on -gpu swiftshader -feature -Vulkan \
+              -no-window -no-audio -no-metrics -no-snapshot -wipe-data -no-boot-anim \
+              > "$W/emulator.log" 2>&1 & EMUPID=$!
+          }
+          wait_guest() {
+            local deadline=$((SECONDS+300)) rc
+            while ((SECONDS < deadline)); do
+              if ! kill -0 "$EMUPID" 2>/dev/null; then
+                if wait "$EMUPID"; then rc=1; else rc=$?; fi
+                diagnose "$rc" "$W/emulator.log" || :
+                return "$rc"
+              fi
+              if [[ "$(timeout 5 "$ADB" -s "$SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]] &&
+                 timeout 8 "$ADB" -s "$SERIAL" shell pm path android >/dev/null 2>&1; then return 0; fi
+              sleep 2
+            done
+            diagnose 124 "$W/emulator.log" || :
+            return 124
+          }
+          boot_step launch-accelerated-guest
+          launch_guest
+          if wait_guest; then :; else
+            boot_rc=$?
+            # One repair/restart only for an observed, mapped host loader
+            # failure, never for guest/Android assertion or KVM failure.
+            if [[ "$boot_rc" == 127 ]] && repair_loader; then
+              boot_step launch-accelerated-guest-retry
+              launch_guest
+              wait_guest
+            else
+              exit "$boot_rc"
+            fi
+          fi
+          boot_step verify-booted-guest
           [[ "$(timeout 10 "$ADB" -s "$SERIAL" shell getprop ro.kernel.qemu | tr -d '\r')" == 1 ]]
           [[ "$(timeout 10 "$ADB" -s "$SERIAL" shell getprop ro.build.version.sdk | tr -d '\r')" == 34 ]]
           [[ "$(timeout 10 "$ADB" -s "$SERIAL" shell getprop ro.product.cpu.abi | tr -d '\r')" == x86_64 ]]
           timeout 10 "$ADB" -s "$SERIAL" shell input keyevent KEYCODE_WAKEUP
           timeout 10 "$ADB" -s "$SERIAL" shell wm dismiss-keyguard
+          boot_step guest-validated
           record boot passed
           PHASE=install
           timeout 90 "$ADB" -s "$SERIAL" install "$APK"

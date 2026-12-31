@@ -9,8 +9,9 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"unsafe"
+
+	"offlinebridge/internal/winpath"
 
 	"golang.org/x/sys/windows"
 )
@@ -27,7 +28,54 @@ func defaults() (string, string, error) {
 	}
 	return filepath.Join(local, "OfflineBridge"), filepath.Join(downloads, "OfflineBridge Inbox"), nil
 }
-func caseInsensitiveEqual(a, b string) bool { return strings.EqualFold(a, b) }
+func absoluteLaunchDirectory(path string) (string, error) {
+	return winpath.AbsoluteLocalDirectory(path)
+}
+func checkStateDirectoryChain(abs string) error {
+	verified, e := winpath.OpenDirectoryChain(abs)
+	if e != nil {
+		return e
+	}
+	defer verified.Close()
+	want, e := verified.Stat()
+	if e != nil {
+		return e
+	}
+	actual, e := os.Open(abs)
+	if e != nil {
+		return e
+	}
+	defer actual.Close()
+	got, e := actual.Stat()
+	if e != nil {
+		return e
+	}
+	if !os.SameFile(want, got) {
+		return errors.New("Windows state directory changed during verification")
+	}
+	// Read owner and DACL from this very directory, not another lookup
+	// through a potentially renamed ancestor. No ACLs are rewritten.
+	sd, e := windows.GetSecurityInfo(windows.Handle(actual.Fd()), windows.SE_FILE_OBJECT,
+		windows.OWNER_SECURITY_INFORMATION|windows.DACL_SECURITY_INFORMATION)
+	if e != nil {
+		return e
+	}
+	return privateSecurityDescriptor(sd)
+}
+func lookupDirectoryName(path string) (string, bool, error) {
+	// Never touch a link target just to discover whether a child exists.
+	// Compare physical volume paths so aliases cannot hide overlap.
+	f, e := winpath.OpenDirectoryChain(path)
+	if e != nil {
+		if errors.Is(e, os.ErrNotExist) {
+			return "", false, nil
+		}
+		return "", false, e
+	}
+	defer f.Close()
+	n, e := winpath.DirectoryName(f)
+	return n, true, e
+}
 func currentSID() (*windows.SID, error) {
 	u, e := windows.GetCurrentProcessToken().GetTokenUser()
 	if e != nil {
@@ -36,10 +84,14 @@ func currentSID() (*windows.SID, error) {
 	return u.User.Sid.Copy()
 }
 func preparePrivateDir(dir string) error {
-	if strings.HasPrefix(dir, `\\`) {
-		return errors.New("choose a local Windows state folder, not a network share")
+	var e error
+	dir, e = absoluteLaunchDirectory(dir)
+	if e != nil {
+		return e
 	}
-	if _, e := os.Lstat(dir); errors.Is(e, os.ErrNotExist) {
+	// Before creating anything, verify the existing prefix without following
+	// reparses. The complete chain and the private ACL are checked below.
+	if e = winpath.CheckDirectoryChain(dir); errors.Is(e, os.ErrNotExist) {
 		if e = os.MkdirAll(filepath.Dir(dir), 0700); e != nil {
 			return e
 		}
@@ -67,10 +119,7 @@ func preparePrivateDir(dir string) error {
 	} else if e != nil {
 		return e
 	}
-	if e := realDir(dir); e != nil {
-		return e
-	}
-	return privateACL(dir)
+	return realDir(dir)
 }
 func privateACL(path string) error {
 	p, e := windows.UTF16PtrFromString(path)
@@ -88,6 +137,9 @@ func privateACL(path string) error {
 	if e != nil {
 		return e
 	}
+	return privateSecurityDescriptor(sd)
+}
+func privateSecurityDescriptor(sd *windows.SECURITY_DESCRIPTOR) error {
 	owner, _, e := sd.Owner()
 	if e != nil {
 		return e

@@ -336,30 +336,12 @@ func writeReady(path string, value readyInfo) error {
 	return nil
 }
 func realDir(path string) error {
-	info, e := os.Lstat(path)
+	abs, e := absoluteLaunchDirectory(path)
 	if e != nil {
 		return e
-	}
-	if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
-		return errors.New("must be a dedicated real directory, not a link")
-	}
-	resolved, e := filepath.EvalSymlinks(path)
-	if e != nil {
-		return e
-	}
-	abs, e := filepath.Abs(path)
-	if e != nil {
-		return e
-	}
-	resolved, e = filepath.Abs(resolved)
-	if e != nil {
-		return e
-	}
-	if filepath.Clean(resolved) != filepath.Clean(abs) && !caseInsensitiveEqual(filepath.Clean(resolved), filepath.Clean(abs)) {
-		return errors.New("state directory may not traverse symbolic links")
 	}
 	if filepath.Dir(abs) == abs || strings.TrimSpace(path) == "" {
 		return errors.New("must choose a dedicated directory, not a disk root")
 	}
-	return nil
+	return checkStateDirectoryChain(abs)
 }

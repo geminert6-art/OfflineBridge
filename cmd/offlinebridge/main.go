@@ -11,7 +11,6 @@ import (
 	"io"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"runtime"
 	"strings"
 	"sync"
@@ -77,11 +76,11 @@ func run(ctx context.Context, o options, out io.Writer, opener func(string) erro
 		}
 	}
 	var err error
-	o.stateDir, err = filepath.Abs(o.stateDir)
+	o.stateDir, err = absoluteLaunchDirectory(o.stateDir)
 	if err != nil {
 		return err
 	}
-	o.inbox, err = filepath.Abs(o.inbox)
+	o.inbox, err = absoluteLaunchDirectory(o.inbox)
 	if err != nil {
 		return err
 	}

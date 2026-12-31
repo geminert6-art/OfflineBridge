@@ -23,7 +23,36 @@ func defaults() (string, string, error) {
 	}
 	return filepath.Join(state, "OfflineBridge"), filepath.Join(home, "Downloads", "OfflineBridge Inbox"), nil
 }
-func caseInsensitiveEqual(a, b string) bool { return false }
+func absoluteLaunchDirectory(path string) (string, error) { return filepath.Abs(path) }
+func lookupDirectoryName(path string) (string, bool, error) {
+	// A dangling link exists, but it must not be treated like an absent
+	// child of an otherwise good prefix.
+	if _, e := os.Lstat(path); e != nil {
+		if errors.Is(e, os.ErrNotExist) {
+			return "", false, nil
+		}
+		return "", false, e
+	}
+	n, e := filepath.EvalSymlinks(path)
+	return n, true, e
+}
+func checkStateDirectoryChain(abs string) error {
+	info, e := os.Lstat(abs)
+	if e != nil {
+		return e
+	}
+	if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+		return errors.New("must be a dedicated real directory, not a link")
+	}
+	resolved, e := filepath.EvalSymlinks(abs)
+	if e != nil {
+		return e
+	}
+	if filepath.Clean(resolved) != abs {
+		return errors.New("state directory may not traverse symbolic links")
+	}
+	return nil
+}
 func ownerIsSelf(i os.FileInfo) bool {
 	s, ok := i.Sys().(*syscall.Stat_t)
 	return ok && uint64(s.Uid) == uint64(os.Getuid())

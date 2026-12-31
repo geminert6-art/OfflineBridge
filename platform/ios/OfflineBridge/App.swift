@@ -55,7 +55,7 @@ final class DeskController: UIViewController, WKNavigationDelegate, WKUIDelegate
     private let heading = UILabel(), detail = UILabel(), primary = UIButton(type: .system)
     private var inboxItem: UIBarButtonItem!, workspaceItem: UIBarButtonItem!
     private let messageHandler = WeakFilesHandler()
-    private var lastWebError = false
+    private var lastWebError = false, webReady = false
     private let forest = UIColor { t in t.userInterfaceStyle == .dark ? UIColor(red:0.66,green:0.85,blue:0.69,alpha:1) : UIColor(red:0.12,green:0.30,blue:0.24,alpha:1) }
 
     override func viewDidLoad() {
@@ -80,6 +80,7 @@ final class DeskController: UIViewController, WKNavigationDelegate, WKUIDelegate
         let mark = UILabel(); mark.text = "↟  OFFLINEBRIDGE"; mark.textColor = forest; mark.font = .preferredFont(forTextStyle:.caption1); mark.adjustsFontForContentSizeCategory=true
         heading.font = .preferredFont(forTextStyle:.largeTitle); heading.adjustsFontForContentSizeCategory=true; heading.numberOfLines=0
         heading.accessibilityTraits = .header
+        heading.accessibilityIdentifier = "desk.status.title"
         detail.font = .preferredFont(forTextStyle:.body); detail.textColor = .secondaryLabel; detail.numberOfLines=0; detail.adjustsFontForContentSizeCategory=true
         primary.configuration = .filled(); primary.configuration?.cornerStyle = .capsule; primary.configuration?.baseBackgroundColor = UIColor(red:0.12,green:0.25,blue:0.20,alpha:1)
         primary.configuration?.contentInsets = NSDirectionalEdgeInsets(top:12,leading:20,bottom:12,trailing:20)
@@ -112,6 +113,15 @@ final class DeskController: UIViewController, WKNavigationDelegate, WKUIDelegate
         starting=true; lastWebError=false
         let label = UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
         introState("Opening your desk","Unlocking your local identity and starting the private transfer engine…",nil)
+        // A slower simulator, a locked Keychain, or a stalled engine must
+        // not strand the user on an indefinite progress screen. Generation
+        // gating makes the deadline inert after suspend/retry/normal startup.
+        DispatchQueue.main.asyncAfter(deadline:.now() + 60) { [weak self] in
+            guard let self=self, self.generation==g, self.isActive, self.starting else { return }
+            self.failedPage(title:"Desk unavailable",
+                            detail:"The private engine did not become ready in time. Unlock this device, then try again.",
+                            action:"Try again")
+        }
         io.async { [weak self] in
             let result:Result<(URL,URL,LocalOrigin),Error> = Result {
                 guard !f.isCancelled else { throw DeskError.inactive }
@@ -141,11 +151,22 @@ final class DeskController: UIViewController, WKNavigationDelegate, WKUIDelegate
     }
     private func stopMonitor() { monitor?.cancel(); monitor=nil }
     private func destroyWeb() {
+        webReady=false
         web?.configuration.userContentController.removeScriptMessageHandler(forName:"offlineBridgeFiles")
         web?.navigationDelegate=nil; web?.uiDelegate=nil; web?.stopLoading(); web?.removeFromSuperview(); web=nil
     }
     private func openWeb(_ bootstrap:URL) {
         destroyWeb()
+        introState("Loading transfer desk","Starting the authenticated local workspace…",nil)
+        let g=generation
+        // The URL timeout does not necessarily bound a WebKit-process stall
+        // or a cancelled provisional navigation. Offer a fresh engine/session
+        // rather than wait forever or retry a consumed bootstrap URL.
+        DispatchQueue.main.asyncAfter(deadline:.now() + 45) { [weak self] in
+            guard let self=self, self.generation==g, self.isActive, !self.webReady else { return }
+            self.failedPage(title:"Desk disconnected",
+                            detail:"The local workspace did not finish loading. Reconnect to open a fresh private session.")
+        }
         let cfg=WKWebViewConfiguration(); cfg.websiteDataStore = .nonPersistent()
         cfg.preferences.javaScriptCanOpenWindowsAutomatically=false
         cfg.userContentController.add(messageHandler,name:"offlineBridgeFiles")
@@ -171,7 +192,7 @@ final class DeskController: UIViewController, WKNavigationDelegate, WKUIDelegate
     }
     func webView(_ w:WKWebView,didFinish n:WKNavigation!) {
         guard w===web, let o=origin, o.acceptsDesk(w.url), !lastWebError else { return }
-        intro.isHidden=true; enableFiles(true)
+        webReady=true; intro.isHidden=true; enableFiles(true)
     }
     func webView(_ w:WKWebView,didFailProvisionalNavigation n:WKNavigation!,withError error:Error) {
         guard w===web, (error as NSError).code != NSURLErrorCancelled else { return }; failedPage()
@@ -183,11 +204,12 @@ final class DeskController: UIViewController, WKNavigationDelegate, WKUIDelegate
     func webView(_ w:WKWebView, requestMediaCapturePermissionFor origin:WKSecurityOrigin,
                  initiatedByFrame frame:WKFrameInfo,type:WKMediaCaptureType,
                  decisionHandler: @escaping @MainActor @Sendable (WKPermissionDecision) -> Void) { decisionHandler(.deny) }
-    private func failedPage() {
-        guard !lastWebError else { return }; lastWebError=true
+    private func failedPage(title:String = "Desk disconnected", detail:String = DeskError.localPage.rawValue,
+                            action:String = "Reconnect") {
+        guard !lastWebError else { return }; lastWebError=true; starting=false
         generation += 1; flag.cancel(); OBCancelExports(); stopMonitor(); destroyWeb(); origin=nil; root=nil; enableFiles(false)
         io.async { _=OBStopEngine() }
-        introState("Desk disconnected",DeskError.localPage.rawValue,"Reconnect")
+        introState(title,detail,action)
     }
     fileprivate func receive(_ m:WKScriptMessage) {
         guard m.name=="offlineBridgeFiles", let w=web, m.webView===w, isActive, !lastWebError,

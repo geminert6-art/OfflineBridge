@@ -1,5 +1,14 @@
 import AppKit
 import WebKit
+import Darwin
+
+// Static diagnostics only. No URLs, tokens, file paths, or user content.
+private func writeSmokeTrace(_ message: String) {
+    let bytes = Array(("Mac smoke: " + message + "\n").utf8)
+    bytes.withUnsafeBytes { buffer in
+        _ = Darwin.write(STDOUT_FILENO, buffer.baseAddress, buffer.count)
+    }
+}
 
 final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate {
     private var window: NSWindow!
@@ -24,9 +33,15 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
     private var smokeStage = SmokeStage.initial
     private var smokeOldView: WKWebView?
     private var smokeOldOwner: EngineProcess?
+    private var smokeProcesses: [EngineProcess] = []
+    private var smokeProbedView: WKWebView?
+
+    private func trace(_ phase: String) { if smoke { writeSmokeTrace(phase) } }
 
     func applicationDidFinishLaunching(_ note: Notification) {
+        trace("launch delegate entered")
         makeMenus()
+        trace("building native window")
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1056, height: 735),
                           styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
         window.title = "OfflineBridge"; window.subtitle = "Local transfer desk"
@@ -34,9 +49,12 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
         window.delegate = self; window.isReleasedWhenClosed = false
         host = NSView(frame: .zero)
         window.contentView = host
+        trace("building native loading cover")
         makeCover()
+        trace("showing native window")
         window.center(); if !smoke { window.setFrameAutosaveName("OfflineBridge.Mac.TransferDesk") }
         window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
+        trace("native window shown")
         if smoke {
             do {
                 let tmp = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
@@ -91,7 +109,11 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
     private func makeCover() {
         cover = NSVisualEffectView(frame: .zero); cover.translatesAutoresizingMaskIntoConstraints = false
         host.addSubview(cover)
-        let icon = NSImageView(image: NSApp.applicationIconImage ?? NSImage(size: NSSize(width: 66, height: 66)))
+        // Decode our bundled icon directly. NSApp.applicationIconImage can
+        // synchronously ask IconServices for an icon even during app launch.
+        let bundledIcon = Bundle.main.url(forResource: "OfflineBridge", withExtension: "icns")
+            .flatMap { NSImage(contentsOf: $0) }
+        let icon = NSImageView(image: bundledIcon ?? NSImage(size: NSSize(width: 66, height: 66)))
         icon.translatesAutoresizingMaskIntoConstraints = false
         icon.widthAnchor.constraint(equalToConstant: 72).isActive = true
         icon.heightAnchor.constraint(equalToConstant: 72).isActive = true
@@ -130,6 +152,7 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
         origin = nil
         launchURL = nil
         let old = web; web = nil
+        smokeProbedView = nil
         if let p = picker { picker = nil; p.cancel(nil) }
         if let old {
             old.navigationDelegate = nil; old.uiDelegate = nil
@@ -149,12 +172,13 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
     private func status(_ title: String, _ body: String, canRetry: Bool) {
         if canRetry { retireDesk() }
         cover.isHidden = false; headline.stringValue = title; detail.stringValue = body; retry.isHidden = !canRetry
-        if canRetry, smoke { finishSmoke(false) }
+        if canRetry, smoke { trace("local session unavailable"); finishSmoke(false) }
     }
     @objc private func openDesk() {
         guard starting == nil, !shuttingDown else { return }
         retireDesk()
         status("Opening your desk", "Starting a private connection to the service on this Mac…", canRetry: false)
+        trace("starting bundled helper handshake")
         do {
             let child = try EngineProcess(testRoot: testRoot)
             starting = child
@@ -162,6 +186,7 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
                 DispatchQueue.main.async {
                     guard let self, let child, self.owner === child else { return }
                     self.owner = nil
+                    self.trace("owned helper exited")
                     self.retireDesk()
                     guard !self.shuttingDown else { return }
                     if self.smoke, self.smokeStage == .restarting {
@@ -176,6 +201,8 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
                 }
             }
             try child.task.run()
+            if smoke { smokeProcesses.append(child) }
+            trace("bundled helper launched")
             DispatchQueue.global(qos: .userInitiated).async { [weak self] in
                 let result = Result { try child.readReady() }
                 DispatchQueue.main.async { self?.received(result, from: child) }
@@ -209,7 +236,9 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
             }
         } else { owner = child }
         origin = newOrigin; launchURL = bootstrap
+        trace(ready.reopened ? "verified existing owner" : "verified new owner")
         let view = createView(); web = view
+        trace("fresh WebKit view created")
         view.load(URLRequest(url: bootstrap, cachePolicy: .reloadIgnoringLocalCacheData))
     }
 
@@ -228,15 +257,25 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard activeDesk(webView), origin?.allowsDocument(webView.url,launch:launchURL) == true else { return }
         launchURL = nil; cover.isHidden = true; window.makeFirstResponder(webView)
-        if smoke {
+        if smoke && smokeProbedView !== webView {
+            smokeProbedView = webView
+            let stage = smokeStage
+            trace("checking authenticated WebKit document")
             // WebKit's Swift concurrency overload uses contentWorld:, while
             // its Result completion overload uses a second in: label.
             let probe = "const r = await fetch('/api/state'); const s = await r.json(); return r.ok && document.title.includes('OfflineBridge') && !!s.self && s.capabilities.platform === 'darwin' && !!document.querySelector('#file-input');"
             webView.callAsyncJavaScript(probe, arguments: [:], in: nil, in: .page, completionHandler: { [weak self, weak webView] result in
                 guard let self, let webView, self.activeDesk(webView) else { return }
+                let pass: Bool
                 switch result {
-                case .success(let value): self.checkedSmokeDesk(webView, pass: (value as? Bool) == true)
-                case .failure: self.finishSmoke(false)
+                case .success(let value): pass = (value as? Bool) == true
+                case .failure: pass = false
+                }
+                // Never stop/replace the web document or terminate the app
+                // while WebKit is still unwinding its JS completion callback.
+                DispatchQueue.main.async { [weak self, weak webView] in
+                    guard let self, let webView, self.activeDesk(webView), self.smokeStage == stage else { return }
+                    self.checkedSmokeDesk(webView, pass: pass)
                 }
             })
         }
@@ -290,6 +329,7 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
         guard pass, let owner else { finishSmoke(false); return }
         switch smokeStage {
         case .initial:
+            trace("initial authenticated document PASS")
             smokeOldView = view; smokeOldOwner = owner; smokeStage = .reattaching
             // Exercise the actual native recovery callback deterministically;
             // no private WebKit crash API is needed.
@@ -300,6 +340,7 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
                   old.navigationDelegate == nil, old.uiDelegate == nil, !activeDesk(old) else {
                 finishSmoke(false); return
             }
+            trace("reattach with live owner and fresh store PASS")
             smokeOldView = view; smokeStage = .restarting
             owner.task.terminate() // Only this smoke's own isolated child.
         case .restarting:
@@ -308,15 +349,60 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
                   old.navigationDelegate == nil, old.uiDelegate == nil, !activeDesk(old) else {
                 finishSmoke(false); return
             }
+            trace("restart with new owner and fresh store PASS")
             smokeOldView = nil; smokeOldOwner = nil
             finishSmoke(true)
         }
     }
     private func finishSmoke(_ pass: Bool) {
-        guard !shuttingDown else { return }; smokeStatus = pass ? 0 : 1; shuttingDown = true
-        FileHandle.standardOutput.write(Data((pass ? "WKWebView local desk, fresh-session reattach and owner restart: PASS\n" : "WKWebView local desk: FAIL\n").utf8)); NSApp.terminate(nil)
+        guard !shuttingDown else { return }
+        shuttingDown = true
+        // Invalidate via shuttingDown immediately; release the web document
+        // and process leases on a fresh main-loop turn, even after a failed
+        // WebKit navigation delegate callback.
+        DispatchQueue.main.async { [self] in
+            trace("retiring test session and releasing helper leases")
+            retireDesk()
+            starting?.releaseLease(); owner?.releaseLease()
+            let children = smokeProcesses
+            for child in children { child.releaseLease() }
+            let deadline = DispatchTime.now() + 8
+            // Do not call Process.waitUntilExit on the AppKit main thread.
+            awaitSmokeCleanup(children, pass: pass, deadline: deadline)
+        }
+    }
+
+    private func awaitSmokeCleanup(_ children: [EngineProcess], pass: Bool, deadline: DispatchTime) {
+        if children.allSatisfy({ !$0.task.isRunning }) {
+            var clean = true
+            if let root = testRoot {
+                do { try FileManager.default.removeItem(at: root) }
+                catch { clean = false }
+                testRoot = nil
+            }
+            smokeStatus = pass && clean ? 0 : 1
+            trace("fixture helper leases released")
+        } else if DispatchTime.now() < deadline {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [self] in
+                awaitSmokeCleanup(children, pass: pass, deadline: deadline)
+            }
+            return
+        } else {
+            // Fail rather than certify a fixture that did not shut down.
+            // Terminate only the fixture processes we actually own.
+            for child in children where child.task.isRunning { child.task.terminate() }
+            smokeStatus = 1
+            trace("fixture helper cleanup exceeded deadline")
+        }
+        writeSmokeTrace(smokeStatus == 0
+            ? "WKWebView local desk, fresh-session reattach and owner restart: PASS"
+            : "WKWebView local desk: FAIL")
+        NSApp.terminate(nil)
     }
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if smoke && !shuttingDown {
+            finishSmoke(false); return .terminateCancel
+        }
         if !shuttingDown && owner != nil {
             let alert = NSAlert(); alert.messageText = "Quit OfflineBridge?"; alert.informativeText = "Active transfers and folder checks on this Mac will stop. To leave them running, close only the window."; alert.addButton(withTitle: "Keep Running"); alert.addButton(withTitle: "Quit")
             if alert.runModal() != .alertSecondButtonReturn { return .terminateCancel }
@@ -325,12 +411,7 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
     }
     func applicationWillTerminate(_ notification: Notification) {
         starting?.releaseLease(); owner?.releaseLease()
-        if smoke {
-            // All artifacts are inside this test-only private UUID directory.
-            if let task = owner?.task, task.isRunning { task.waitUntilExit() }
-            if let root = testRoot { try? FileManager.default.removeItem(at: root) }
-            exit(smokeStatus)
-        }
+        if smoke { exit(smokeStatus) }
     }
 }
 
@@ -340,5 +421,20 @@ if CommandLine.arguments.dropFirst() == ["--self-test"] {
     guard let (origin, launch) = LocalOrigin.bootstrap(good), bad.allSatisfy({ LocalOrigin.bootstrap($0) == nil }), origin.allowsDocument(launch,launch:launch), !origin.allowsDocument(launch,launch:nil), origin.allowsDocument(URL(string:origin.base+"/#desk"),launch:nil), !origin.allowsDocument(URL(string:origin.base+"/api/state"),launch:nil) else { exit(1) }
     print("Mac local session validation: PASS"); exit(0)
 }
+let nativeSmoke = CommandLine.arguments.dropFirst() == ["--smoke"]
+if nativeSmoke {
+    writeSmokeTrace("process entered; independent startup watchdog armed")
+    // Monotonic and independent of the AppKit main run loop. If a system GUI
+    // or WebKit call deadlocks, do not convert it into a passing/skipped gate.
+    // Process exit also closes the fixture helpers' stdin parent leases.
+    DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + 100) {
+        writeSmokeTrace("FAIL: independent startup/runtime deadline exceeded")
+        Darwin._exit(1)
+    }
+}
 let app = NSApplication.shared
-let desktop = Desktop(); app.delegate = desktop; app.setActivationPolicy(.regular); app.run()
+if nativeSmoke { writeSmokeTrace("NSApplication initialized") }
+let desktop = Desktop(); app.delegate = desktop; app.setActivationPolicy(.regular)
+if nativeSmoke { writeSmokeTrace("entering AppKit run loop") }
+app.run()
+if nativeSmoke { exit(1) }

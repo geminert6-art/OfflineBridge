@@ -229,13 +229,16 @@ final class Desktop: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
         guard activeDesk(webView), origin?.allowsDocument(webView.url,launch:launchURL) == true else { return }
         launchURL = nil; cover.isHidden = true; window.makeFirstResponder(webView)
         if smoke {
-            webView.callAsyncJavaScript("const r = await fetch('/api/state'); const s = await r.json(); return r.ok && document.title.includes('OfflineBridge') && !!s.self && s.capabilities.platform === 'darwin' && !!document.querySelector('#file-input');", arguments: [:], in: nil, contentWorld: .page) { [weak self, weak webView] result in
+            // WebKit's Swift concurrency overload uses contentWorld:, while
+            // its Result completion overload uses a second in: label.
+            let probe = "const r = await fetch('/api/state'); const s = await r.json(); return r.ok && document.title.includes('OfflineBridge') && !!s.self && s.capabilities.platform === 'darwin' && !!document.querySelector('#file-input');"
+            webView.callAsyncJavaScript(probe, arguments: [:], in: nil, in: .page, completionHandler: { [weak self, weak webView] result in
                 guard let self, let webView, self.activeDesk(webView) else { return }
                 switch result {
                 case .success(let value): self.checkedSmokeDesk(webView, pass: (value as? Bool) == true)
                 case .failure: self.finishSmoke(false)
                 }
-            }
+            })
         }
     }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { if activeDesk(webView) { didFail(error) } }

@@ -40,9 +40,24 @@ if [[ "$mode" == mac ]]; then
   # only in this run's scratch keychain, never the developer's login keychain.
   python3 tools/apple-test-keychain.py bash -euo pipefail -c '
     work="$1"
-    go vet ./...
-    go test -count=1 ./...
-    go test -race -count=1 ./internal/transfer ./internal/syncplan
+    # Diagnose independent native gates in the same run. The bundle commands
+    # below still run with errexit; do not put this shell or those scripts in
+    # an if/|| context that would suppress their fail-fast error handling.
+    core_failed=0
+    run_core_gate() {
+      local name="$1" rc
+      shift
+      if "$@"; then
+        printf "PASS %s\n" "$name"
+      else
+        rc=$?
+        printf "FAIL %s (exit %s)\n" "$name" "$rc" >&2
+        core_failed=1
+      fi
+    }
+    run_core_gate go-vet go vet ./...
+    run_core_gate go-test go test -count=1 ./...
+    run_core_gate go-race go test -race -count=1 ./internal/transfer ./internal/syncplan
     bash platform/macos/build.sh --output "$work/mac"
     # Run the app from the exact archive uploaded to the reviewer, not the
     # pre-archive bundle (lost resource/signature bytes must fail this gate).
@@ -53,10 +68,14 @@ if [[ "$mode" == mac ]]; then
     done
     plutil -lint "$app/Contents/Info.plist"
     for exe in "$app/Contents/MacOS/OfflineBridge" "$app/Contents/Helpers/offlinebridge-core"; do
-      xcrun lipo -verify_arch arm64 x86_64 "$exe"
+      xcrun lipo "$exe" -verify_arch arm64 x86_64
     done
     codesign --verify --deep --strict "$app"
     bash platform/macos/smoke.sh "$app"
+    echo "PASS macOS bundle build and smoke"
+    # A passing smoke cannot erase a failed native test. Returning nonzero
+    # here also prevents any artifact copying/checksums/upload in this job.
+    exit "$core_failed"
   ' -- "$WORK"
   test -s "$WORK/mac/OfflineBridge-macOS-universal.zip"
   unzip -tq "$WORK/mac/OfflineBridge-macOS-universal.zip"

@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import tempfile
 import plistlib
+import subprocess
 import xml.etree.ElementTree as ET
 from unittest import mock
 import unittest
@@ -107,6 +108,40 @@ class AppleChecks(unittest.TestCase):
         self.assertEqual(calls[-3][0], 'list-keychains')
         self.assertEqual(calls[-3][1][-1], '/test/original keychain')
         self.assertEqual(calls[-1][0], 'delete-keychain')
+
+    def test_mac_native_core_gate_aggregation_continues_and_fails_closed(self):
+        script = (HERE/'apple-ci.sh').read_text()
+        start = script.index('    core_failed=0\n')
+        end = script.index('    bash platform/macos/build.sh', start)
+        gates = script[start:end]
+        # Run the production shell fragment with a controlled go command.
+        # Model the independent strict bundle step as a sentinel; verify
+        # failures survive it, and that production returns the same status.
+        finish = script.index('    exit "$core_failed"\n', end)
+        self.assertLess(script.index('    bash platform/macos/smoke.sh "$app"', end), finish)
+        return_line = script[finish:].splitlines()[0]
+        fixture = r'''
+go() {
+  case "$*" in
+    vet*) name=go-vet ;;
+    *-race*) name=go-race ;;
+    *) name=go-test ;;
+  esac
+  test "$name" != "$FAIL_NATIVE"
+}
+'''
+        for fail in ('', 'go-vet', 'go-test', 'go-race'):
+            with self.subTest(fail=fail):
+                proc = subprocess.run(['bash', '-euo', 'pipefail', '-c',
+                                       fixture + gates + '\necho BUNDLE_ATTEMPTED\n' + return_line],
+                                      env={**K.os.environ, 'FAIL_NATIVE': fail}, text=True, capture_output=True)
+                self.assertEqual(proc.returncode, int(bool(fail)), proc.stderr)
+                self.assertIn('BUNDLE_ATTEMPTED', proc.stdout)
+                for gate in ('go-vet', 'go-test', 'go-race'):
+                    if gate == fail:
+                        self.assertIn('FAIL ' + gate, proc.stderr)
+                    else:
+                        self.assertIn('PASS ' + gate, proc.stdout)
 
     def test_source_only_apple_allowlist(self):
         for key in P.APPLE_SOURCES:

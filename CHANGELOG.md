@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased Windows filesystem compatibility fix
+
+- Handle legitimate Windows short (8.3) directory names without treating name
+  normalization as symbolic-link traversal. Maintain directory identity,
+  protected-state overlap, and reparse-point checks.
+- Correct the Windows native link/rename buffer length for no-overwrite
+  publication, including one-character and Unicode filenames. Preserve
+  existing files and recovery versions.
+- Create launcher-private state markers and control/readiness files with the
+  explicit current Windows account as owner, preserving private ACL and DPAPI
+  rules even when an elevated token has a group as its default owner.
+- Coordinate Windows checkpoint file reads and atomic replacement so concurrent
+  local readers do not block safe whole-file publication.
+- Add Windows-specific regression cases and a platform-appropriate recovery
+  fixture. The existing R12 packaged binaries are unchanged by this source
+  patch; native Windows CI and physical-device tests must validate any
+  replacement release.
+
 ## 1.0.0-rc.1, package revision R12
 
 - Authenticated browser compact-state reads can acknowledge an exact current

@@ -52,7 +52,7 @@ func dedicatedState(dir string) error {
 			}
 		}
 	}
-	if e = os.Mkdir(marker, 0700); e != nil && !errors.Is(e, os.ErrExist) {
+	if e = createPrivateDirectory(marker); e != nil && !errors.Is(e, os.ErrExist) {
 		return e
 	}
 	return check()
@@ -62,6 +62,13 @@ func containsPath(root, child string) bool {
 	return e == nil && !filepath.IsAbs(rel) && rel != ".." && !strings.HasPrefix(rel, ".."+string(os.PathSeparator))
 }
 func checkInbox(state, inbox string) error {
+	var e error
+	if state, e = absoluteLaunchDirectory(state); e != nil {
+		return e
+	}
+	if inbox, e = absoluteLaunchDirectory(inbox); e != nil {
+		return e
+	}
 	if filepath.Dir(inbox) == inbox {
 		return errors.New("choose a specific receive folder, not a disk root")
 	}
@@ -69,13 +76,15 @@ func checkInbox(state, inbox string) error {
 	// state child appear to be a separate future receive destination.
 	path := inbox
 	var tail []string
+	var resolved string
 	for {
-		_, e := os.Lstat(path)
-		if e == nil {
-			break
-		}
-		if !errors.Is(e, os.ErrNotExist) {
+		n, exists, e := lookupDirectoryName(path)
+		if e != nil {
 			return e
+		}
+		if exists {
+			resolved = n
+			break
 		}
 		parent := filepath.Dir(path)
 		if parent == path {
@@ -84,16 +93,15 @@ func checkInbox(state, inbox string) error {
 		tail = append(tail, filepath.Base(path))
 		path = parent
 	}
-	resolved, e := filepath.EvalSymlinks(path)
-	if e != nil {
-		return e
-	}
 	for i := len(tail) - 1; i >= 0; i-- {
 		resolved = filepath.Join(resolved, tail[i])
 	}
-	s, e := filepath.EvalSymlinks(state)
+	s, exists, e := lookupDirectoryName(state)
 	if e != nil {
 		return e
+	}
+	if !exists {
+		return os.ErrNotExist
 	}
 	if containsPath(s, resolved) || containsPath(resolved, s) {
 		return errors.New("receive folder and private app state folder must not overlap")

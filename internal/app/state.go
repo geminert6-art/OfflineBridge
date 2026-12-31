@@ -511,7 +511,7 @@ func (a *App) updateSettings(in actionInput) error {
 		if err != nil {
 			return err
 		}
-		if inside(root, a.cfg.StateDir) || inside(a.cfg.StateDir, root) && root != a.cfg.ReceiveRoot {
+		if inside(root, a.cfg.StateDir) || inside(a.cfg.StateDir, root) && !sameApprovedRoot(root, a.cfg.ReceiveRoot) {
 			return errors.New("select a directory outside application data")
 		}
 		next.ReceiveRoot = root

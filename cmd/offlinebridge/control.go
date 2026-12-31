@@ -159,7 +159,7 @@ func startControl(state string, next func() readyInfo) (*controlServer, error) {
 		return nil, e
 	}
 	dest := filepath.Join(state, controlName)
-	f, e := os.CreateTemp(state, ".launcher-record-*")
+	f, e := createPrivateTemp(state, ".launcher-record-")
 	if e != nil {
 		return nil, e
 	}
@@ -198,30 +198,14 @@ func (c *controlServer) close() {
 }
 func readControl(state string) (controlRecord, error) {
 	var out controlRecord
-	path := filepath.Join(state, controlName)
-	i, e := os.Lstat(path)
-	if e != nil {
-		return out, e
-	}
-	if !i.Mode().IsRegular() || i.Size() < 1 || i.Size() > maxControlRecord {
-		return out, errors.New("unrecognized or unsafe desktop launch record")
-	}
-	if e = checkPrivateRecord(path, i); e != nil {
-		return out, e
-	}
-	r, e := os.OpenRoot(state)
-	if e != nil {
-		return out, e
-	}
-	defer r.Close()
-	f, e := r.Open(controlName)
+	f, e := openPrivateControl(state)
 	if e != nil {
 		return out, e
 	}
 	defer f.Close()
 	openInfo, e := f.Stat()
-	if e != nil || !os.SameFile(i, openInfo) {
-		return out, errors.New("desktop launch record changed while opening")
+	if e != nil || !openInfo.Mode().IsRegular() || openInfo.Size() < 1 || openInfo.Size() > maxControlRecord {
+		return out, errors.New("unrecognized or unsafe desktop launch record")
 	}
 	b, e := io.ReadAll(io.LimitReader(f, maxControlRecord+1))
 	if e != nil || len(b) > maxControlRecord {
@@ -311,7 +295,7 @@ func writeReady(path string, value readyInfo) error {
 	if e := checkReadyTarget(path); e != nil {
 		return e
 	}
-	file, e := os.CreateTemp(filepath.Dir(path), ".offlinebridge-ready-*")
+	file, e := createPrivateTemp(filepath.Dir(path), ".offlinebridge-ready-")
 	if e != nil {
 		return e
 	}
@@ -336,30 +320,12 @@ func writeReady(path string, value readyInfo) error {
 	return nil
 }
 func realDir(path string) error {
-	info, e := os.Lstat(path)
+	abs, e := absoluteLaunchDirectory(path)
 	if e != nil {
 		return e
-	}
-	if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
-		return errors.New("must be a dedicated real directory, not a link")
-	}
-	resolved, e := filepath.EvalSymlinks(path)
-	if e != nil {
-		return e
-	}
-	abs, e := filepath.Abs(path)
-	if e != nil {
-		return e
-	}
-	resolved, e = filepath.Abs(resolved)
-	if e != nil {
-		return e
-	}
-	if filepath.Clean(resolved) != filepath.Clean(abs) && !caseInsensitiveEqual(filepath.Clean(resolved), filepath.Clean(abs)) {
-		return errors.New("state directory may not traverse symbolic links")
 	}
 	if filepath.Dir(abs) == abs || strings.TrimSpace(path) == "" {
 		return errors.New("must choose a dedicated directory, not a disk root")
 	}
-	return nil
+	return checkStateDirectoryChain(abs)
 }

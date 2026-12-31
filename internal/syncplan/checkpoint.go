@@ -65,34 +65,12 @@ func LoadCheckpoint(path string) (Snapshot, error) {
 	if path == "" {
 		return nil, fmt.Errorf("%w: empty filename", ErrCheckpoint)
 	}
-	before, e := os.Lstat(path)
-	if errors.Is(e, fs.ErrNotExist) {
+	data, exists, e := readCheckpointData(path)
+	if e != nil {
+		return nil, e
+	}
+	if !exists {
 		return Snapshot{}, nil
-	}
-	if e != nil {
-		return nil, e
-	}
-	if !safeFileInfo(before) || before.Size() > MaxCheckpointBytes {
-		return nil, fmt.Errorf("%w: invalid file or size", ErrCheckpoint)
-	}
-	f, e := os.Open(path)
-	if e != nil {
-		return nil, e
-	}
-	defer f.Close()
-	got, e := f.Stat()
-	if e != nil {
-		return nil, e
-	}
-	if !safeFileInfo(got) || !os.SameFile(before, got) {
-		return nil, fmt.Errorf("%w: changed file", ErrCheckpoint)
-	}
-	data, e := io.ReadAll(io.LimitReader(f, MaxCheckpointBytes+1))
-	if e != nil {
-		return nil, e
-	}
-	if int64(len(data)) > MaxCheckpointBytes {
-		return nil, fmt.Errorf("%w: size", ErrCheckpoint)
 	}
 	d := json.NewDecoder(bytes.NewReader(data))
 	d.DisallowUnknownFields()
@@ -124,6 +102,59 @@ func LoadCheckpoint(path string) (Snapshot, error) {
 	return out, nil
 }
 
+// Release the read lock as soon as the complete bytes are read and the file
+// closed, so JSON decoding never blocks a checkpoint replacement on Windows.
+func readCheckpointData(path string) (data []byte, exists bool, err error) {
+	unlock := lockCheckpointRead()
+	defer unlock()
+	var previous error
+	err = retryCheckpointIO(func() error {
+		var readErr error
+		data, exists, readErr = readCheckpointOnce(path)
+		if readErr == nil && !exists && previous != nil {
+			// A denied read followed by disappearance is ambiguous, not a
+			// proven first run. Never silently discard the common baseline.
+			return fmt.Errorf("%w: checkpoint disappeared while retrying read: %v", ErrCheckpoint, previous)
+		}
+		previous = readErr
+		return readErr
+	})
+	return data, exists, err
+}
+
+func readCheckpointOnce(path string) ([]byte, bool, error) {
+	before, e := os.Lstat(path)
+	if errors.Is(e, fs.ErrNotExist) {
+		return nil, false, nil
+	}
+	if e != nil {
+		return nil, false, fmt.Errorf("inspect checkpoint for reading: %w", e)
+	}
+	if !safeFileInfo(before) || before.Size() > MaxCheckpointBytes {
+		return nil, false, fmt.Errorf("%w: invalid file or size", ErrCheckpoint)
+	}
+	f, e := os.Open(path)
+	if e != nil {
+		return nil, false, fmt.Errorf("open checkpoint for reading: %w", e)
+	}
+	defer f.Close()
+	got, e := f.Stat()
+	if e != nil {
+		return nil, false, fmt.Errorf("stat checkpoint for reading: %w", e)
+	}
+	if !safeFileInfo(got) || !os.SameFile(before, got) {
+		return nil, false, fmt.Errorf("%w: changed file", ErrCheckpoint)
+	}
+	data, e := io.ReadAll(io.LimitReader(f, MaxCheckpointBytes+1))
+	if e != nil {
+		return nil, false, fmt.Errorf("read checkpoint bytes: %w", e)
+	}
+	if int64(len(data)) > MaxCheckpointBytes {
+		return nil, false, fmt.Errorf("%w: size", ErrCheckpoint)
+	}
+	return data, true, nil
+}
+
 // SaveCheckpoint publishes a validated common baseline to app-private state.
 // The old baseline is never truncated in place: sync a sibling temp file,
 // replace on the same volume, then synchronize the parent where supported.
@@ -151,11 +182,6 @@ func SaveCheckpoint(path string, s Snapshot) error {
 	if e := os.MkdirAll(dir, 0700); e != nil {
 		return e
 	}
-	if st, e := os.Lstat(path); e == nil && !safeFileInfo(st) {
-		return fmt.Errorf("%w: refusing link or non-file destination", ErrCheckpoint)
-	} else if e != nil && !errors.Is(e, fs.ErrNotExist) {
-		return e
-	}
 	tmp, e := os.CreateTemp(dir, ".offlinebridge-baseline-*.tmp")
 	if e != nil {
 		return e
@@ -173,7 +199,21 @@ func SaveCheckpoint(path string, s Snapshot) error {
 	}
 	// The directory is trusted app-private state. Rename the entry itself,
 	// not the contents of a destination that might have been swapped.
-	if e = replaceCheckpoint(name, path); e != nil {
+	unlock := lockCheckpointWrite()
+	defer unlock()
+	if e = retryCheckpointIO(func() error {
+		// Revalidate the destination immediately before every retry. A delay
+		// due to a transient denied access must not bypass the safety guard.
+		if st, err := os.Lstat(path); err == nil && !safeFileInfo(st) {
+			return fmt.Errorf("%w: refusing link or non-file destination", ErrCheckpoint)
+		} else if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("inspect checkpoint destination: %w", err)
+		}
+		if err := replaceCheckpoint(name, path); err != nil {
+			return fmt.Errorf("replace checkpoint: %w", err)
+		}
+		return nil
+	}); e != nil {
 		return e
 	}
 	return syncDirectory(dir)

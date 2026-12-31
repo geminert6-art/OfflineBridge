@@ -88,7 +88,7 @@ func (a *App) approveReceiveWithin(id, destination string, auto *AutoOfferPermit
 		if err != nil {
 			return err
 		}
-		if inside(a.cfg.StateDir, root) && root != a.cfg.ReceiveRoot || inside(root, a.cfg.StateDir) {
+		if inside(a.cfg.StateDir, root) && !sameApprovedRoot(root, a.cfg.ReceiveRoot) || inside(root, a.cfg.StateDir) {
 			return errors.New("choose a folder outside protected application data")
 		}
 		destination = root

@@ -2,6 +2,12 @@
 
 OfflineBridge shares **only the files you select** or a folder you explicitly link to a particular trusted device. The Windows app runs under your own account. It needs no administrator service, subscription, or internet connection at runtime.
 
+## Local folder paths
+
+The Windows filesystem compatibility patch accepts valid short (8.3) and long names for ordinary local-volume directories. Folder authorization rejects symbolic links, junctions, other reparse points and ambiguous trailing-dot/space paths; protected application state and overlapping linked roots remain excluded. Select a real folder on a local volume rather than a UNC/mapped network share or a substituted drive. This constraint keeps the selected directory's identity and containment checks meaningful. If an older linked directory is unavailable (for example, on an unplugged drive), new grants may be refused until that directory is reconnected or the old profile is removed.
+
+The patch changes the source, not previously distributed R12 installers. Do not rely on a package built before this fix for irreplaceable files; keep a separate backup and complete native-device validation.
+
 ## Install and pair
 
 1. Compare the downloaded installer or portable executable with its entry in the matching release checksum file. In PowerShell, use `Get-FileHash -Algorithm SHA256 -LiteralPath '.\OfflineBridge-1.0.0-rc.1-r12-windows-x64-setup.exe'` for R12; substitute the actual downloaded filename for other revisions. This release candidate is **not Authenticode-signed**; a matching digest proves you have the published bytes, not that Windows has certified the publisher. Do not disable security software.

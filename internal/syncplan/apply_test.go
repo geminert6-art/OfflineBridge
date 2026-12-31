@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -133,28 +134,74 @@ func TestApplyRefusesCorruptInputWrongExpectedAndUnsafePath(t *testing.T) {
 	}
 }
 func TestApplyConcurrentWriterCapturedAndPreserved(t *testing.T) {
+	// Darwin's exclusive rename consumes the private capture on successful
+	// rollback. Other native publishers may retain a second hard-link name.
+	testConcurrentWriterPreserved(t, nativePublish, runtime.GOOS == "darwin" || runtime.GOOS == "ios")
+}
+func testConcurrentWriterPreserved(t *testing.T, pub publishObject, expectConsumed bool) {
+	t.Helper()
+	const late = "urgent new local edit"
 	root := t.TempDir()
 	ctx := context.Background()
 	p := put(t, root, "report", "baseline")
+	original, e := os.Lstat(p)
+	if e != nil {
+		t.Fatal(e)
+	}
 	prev := file("report", "baseline")
-	r, e := applyCopy(ctx, root, &prev, file("report", "incoming"), strings.NewReader("incoming"), func(phase string) {
+	r, e := applyCopyWithPublisher(ctx, root, "", &prev, file("report", "incoming"), strings.NewReader("incoming"), func(phase string) {
 		if phase == "before-capture" {
-			if err := os.WriteFile(p, []byte("urgent new local edit"), 0600); err != nil {
+			if err := os.WriteFile(p, []byte(late), 0600); err != nil {
 				t.Fatal(err)
 			}
 		}
-	})
+	}, nil, pub)
 	if !errors.Is(e, ErrRecovery) || !errors.Is(e, ErrPrecondition) || r.Replaced || !validID(r.VersionID) {
 		t.Fatal(r, e)
 	}
-	if s := contents(t, root, "report"); s != "urgent new local edit" {
+	live, e := os.Lstat(p)
+	if e != nil || !live.Mode().IsRegular() || !os.SameFile(original, live) {
+		t.Fatal("rollback did not return the actual edited local inode", e)
+	}
+	if s := contents(t, root, "report"); s != late {
 		t.Fatal("concurrent data lost", s)
 	}
-	if s := contents(t, root, capturedName(r.VersionID)); s != "urgent new local edit" {
-		t.Fatal("raw capture lost", s)
+	// A no-replace move returns the exact captured object to its original
+	// name (no redundant private name is required). If a hard-link
+	// publisher retains that private alias, it must be the SAME inode as
+	// the restored live edit, not replacement bytes or an unrelated file.
+	raw := capturedName(r.VersionID)
+	if kept, e := os.Lstat(filepath.Join(root, raw)); e == nil {
+		if expectConsumed || !kept.Mode().IsRegular() || !os.SameFile(original, kept) || contents(t, root, raw) != late {
+			t.Fatal("unexpected or substituted capture alias")
+		}
+	} else if !errors.Is(e, os.ErrNotExist) {
+		t.Fatal("could not inspect private capture name", e)
 	}
-	if _, e = RestoreVersion(ctx, root, "report", r.VersionID, "baseline-copy", nil); e != nil || contents(t, root, "baseline-copy") != "baseline" {
+	durable, e := os.OpenRoot(root)
+	if e != nil {
 		t.Fatal(e)
+	}
+	defer durable.Close()
+	receipt, e := ownRecord(durable, "report", r.VersionID)
+	if e != nil || receipt.Format != 2 || receipt.SourceIdentity == "" || receipt.FrozenIdentity == "" || receipt.Previous != prev {
+		t.Fatal("approved baseline or version-2 object identity journal lost", e)
+	}
+	if e = requireRecordObject(durable, "report", receipt.SourceIdentity); e != nil {
+		t.Fatal("live edit no longer matches captured source identity", e)
+	}
+	if e = requireRecordObject(durable, oldName(r.VersionID), receipt.FrozenIdentity); e != nil {
+		t.Fatal("independent baseline no longer matches durable journal", e)
+	}
+	frozen, e := durable.Lstat(oldName(r.VersionID))
+	if e != nil || !frozen.Mode().IsRegular() || os.SameFile(original, frozen) || contents(t, root, oldName(r.VersionID)) != "baseline" {
+		t.Fatal("independent previous version lost", e)
+	}
+	if e = RecoverInterrupted(ctx, root, "report", r.VersionID); !errors.Is(e, ErrPrecondition) || contents(t, root, "report") != late {
+		t.Fatal("manual recovery attempted to replace the newer live edit", e)
+	}
+	if _, e = RestoreVersion(ctx, root, "report", r.VersionID, "baseline-copy", nil); e != nil || contents(t, root, "baseline-copy") != "baseline" || contents(t, root, "report") != late {
+		t.Fatal("baseline recovery changed the late local edit", e)
 	}
 }
 func TestApplyDoesNotClobberRecreatedName(t *testing.T) {

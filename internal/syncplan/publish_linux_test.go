@@ -69,6 +69,12 @@ func TestPinnedNoReplaceMoveIncludesDisposableProbeAndPreservesCollisions(t *tes
 	}
 }
 
+func TestConcurrentWriterPreservedWithConsumedCapture(t *testing.T) {
+	// Exercise identical late-writer rollback with a real atomic rename in
+	// CI even when Linux's default publisher retains a second hard-link name.
+	testConcurrentWriterPreserved(t, testNoReplaceMove, true)
+}
+
 func TestConsumedCaptureRollbackAndRealKill(t *testing.T) {
 	const env = "OFFLINEBRIDGE_TEST_RENAME_NOREPLACE_CRASH"
 	if root := os.Getenv(env); root != "" {

@@ -70,6 +70,11 @@ jobs:
               if p.is_file():
                   h=p.read_text().strip()
                   if re.fullmatch('[a-f0-9]{64}',h): data[label+'Sha256']=h
+          for ui_mode in ('native','web'):
+              p=w/(ui_mode+'-ui-check.json')
+              if p.is_file():
+                  try: data[ui_mode+'UiEvidence']=json.loads(p.read_text())
+                  except (OSError,ValueError): data[ui_mode+'UiEvidence']={'status':'diagnostic-unavailable'}
           for label in ('base','advanced'):
               p=w/(label+'.count')
               if p.is_file() and p.read_text().strip().isdigit(): data[label+'Checks']=int(p.read_text().strip())
@@ -424,68 +429,173 @@ jobs:
           PHASE=native-ui
           if stop_fixture && timeout 30 "$ADB" -s "$SERIAL" shell am start -W -n org.offlinebridge.app/.MainActivity > "$W/start.log" 2>&1; then
             cat > "$W/ui-check.py" <<'PY'
-          import itertools, os, re, subprocess, sys, time, xml.etree.ElementTree as ET
+          import itertools,json,os,re,subprocess,sys,time,xml.etree.ElementTree as ET
+          from pathlib import Path
           A=[os.environ['ADB'],'-s',os.environ['SERIAL']]
           P='org.offlinebridge.app'
+          MODE=sys.argv[1]
+          if MODE not in ('native','web'):sys.exit(2)
+          W=Path(os.environ['W'])
+          nonce=str(time.monotonic_ns())+'-'+str(os.getpid())
           counter=itertools.count(1)
+          counts=dict(valid=0,dump_error=0,read_error=0,invalid_xml=0)
+          current='start'
+          evidence=[]
+          snapshot_state='not-sampled'
+          last=ET.Element('empty')
+          class CheckFailed(RuntimeError):pass
           def adb(*args,timeout=12):
               return subprocess.run(A+list(args),check=True,timeout=timeout,stdout=subprocess.PIPE,stderr=subprocess.PIPE).stdout
           def snap():
-              # Delete only our own fresh scratch XML each time. Never read
-              # stale dumps, print trees, or treat another app as success.
-              path='/sdcard/offlinebridge-ci-'+str(next(counter))+'.xml'
+              global last,snapshot_state
+              last=ET.Element('empty')
+              snapshot_state='sampling'
+              # Nonce and process ID make even repeated gates use different guest XML.
+              path='/sdcard/offlinebridge-ci-'+nonce+'-'+str(next(counter))+'.xml'
               try:
-                  adb('shell','uiautomator','dump',path)
-                  return ET.fromstring(adb('exec-out','cat',path))
-              except (OSError,subprocess.SubprocessError,ET.ParseError):
-                  return ET.Element('empty')
+                  try:
+                      reply=adb('shell','uiautomator','dump',path)
+                      if b'error' in reply.lower():
+                          counts['dump_error']+=1;snapshot_state='dump-error';return ET.Element('empty')
+                  except (OSError,subprocess.SubprocessError):
+                      counts['dump_error']+=1;snapshot_state='dump-error';return ET.Element('empty')
+                  try: data=adb('exec-out','cat',path)
+                  except (OSError,subprocess.SubprocessError):
+                      counts['read_error']+=1;snapshot_state='read-error';return ET.Element('empty')
+                  try: root=ET.fromstring(data)
+                  except ET.ParseError:
+                      counts['invalid_xml']+=1;snapshot_state='invalid-xml';return ET.Element('empty')
+                  if root.tag!='hierarchy':
+                      counts['invalid_xml']+=1;snapshot_state='invalid-xml';return ET.Element('empty')
+                  counts['valid']+=1;last=root;snapshot_state='valid'
+                  return root
               finally:
                   try: adb('shell','rm','-f',path)
                   except (OSError,subprocess.SubprocessError): pass
           def nodes(root):
               return [n for n in root.iter('node') if n.get('package')==P]
+          def norm(value):
+              # UIA can split line breaks and render the ellipsis as three dots.
+              return ' '.join(value.split()).replace('...','…')
           def labels(root):
-              return {n.get(k,'') for n in nodes(root) for k in ('text','content-desc')}
-          def wait(predicate,what,seconds=90):
+              return {norm(n.get(k,'')) for n in nodes(root) for k in ('text','content-desc')}
+          def has(*terms):
+              return lambda root:all(norm(t) in labels(root) for t in terms)
+          def ready(root):
+              return any(v.startswith('Local workspace ready ·') for v in labels(root))
+          def bounds(n):
+              pts=list(map(int,re.findall(r'-?\d+',n.get('bounds',''))))
+              if len(pts)==4 and min(pts)>=0 and pts[2]>pts[0] and pts[3]>pts[1]:return pts
+              return None
+          def buttons(root,name):
+              expected=norm(name).casefold()
+              return [n for n in nodes(root) if n.get('class')=='android.widget.Button'
+                      and n.get('enabled')=='true' and n.get('clickable')=='true' and bounds(n)
+                      and any(norm(n.get(k,'')).casefold()==expected for k in ('text','content-desc'))]
+          def selected(root,name):
+              return any(n.get('selected')=='true' for n in buttons(root,name))
+          def known(root):
+              values=labels(root)
+              return {'nativeSubtitle':'Native transfer mode' in values,'authenticatedNative':ready(root),
+                      'devicesHeading':'Your devices' in values,'devicesSelected':selected(root,'Devices'),
+                      'inboxSelected':selected(root,'Inbox'),'inboxEmpty':'Nothing awaiting approval' in values,
+                      'saveHeading':'Save received files' in values,'saveControl':bool(buttons(root,'Save to local folder…')),
+                      'sendSelected':selected(root,'Send'),'sendHeading':'Send files' in values,
+                      'documentControl':bool(buttons(root,'Choose documents…')),
+                      'settingsControl':bool(buttons(root,'Settings'))}
+          def report(phase,status,reason=None):
+              # Fixed assertion names and booleans only; no labels, XML, paths or logs.
+              data={'mode':MODE,'phase':phase,'status':status,'snapshots':dict(counts),
+                    'snapshotState':snapshot_state,'productNodesPresent':bool(nodes(last)),'known':known(last)}
+              if reason:data['reason']=reason
+              evidence.append(data)
+              tmp=W/(MODE+'-ui-check.tmp');tmp.write_text(json.dumps({'mode':MODE,'last':data,'phases':evidence},sort_keys=True)+'\n')
+              tmp.replace(W/(MODE+'-ui-check.json'))
+              print(json.dumps(data,sort_keys=True),flush=True)
+          def phase(name):
+              global current,last,snapshot_state
+              current=name;last=ET.Element('empty');snapshot_state='not-sampled';report(name,'checking')
+          def wait(predicate,seconds=90,optional=False):
               end=time.monotonic()+seconds
               while time.monotonic()<end:
                   root=snap()
-                  if predicate(root): return root
+                  if predicate(root):return root
                   time.sleep(1)
-              raise RuntimeError('UI verification timed out at '+what)
-          def has(*terms):
-              return lambda r: all(t in labels(r) for t in terms)
-          def tap(label,attr=None):
-              root=wait(lambda r:any((n.get(attr,'') if attr else n.get('text','')).casefold()==label.casefold()
-                           and n.get('enabled')=='true' for n in nodes(r)),label)
-              for n in nodes(root):
-                  if (n.get(attr,'') if attr else n.get('text','')).casefold()!=label.casefold() or n.get('enabled')!='true': continue
-                  points=list(map(int,re.findall(r'\d+',n.get('bounds',''))))
-                  if len(points)==4 and points[2]>points[0] and points[3]>points[1]:
-                      adb('shell','input','tap',str((points[0]+points[2])//2),str((points[1]+points[3])//2));return
-              raise RuntimeError('No enabled target at '+label)
+              if optional:return None
+              raise CheckFailed('required-state-timeout')
+          def tap(name):
+              root=wait(lambda r:len(buttons(r,name))==1)
+              x1,y1,x2,y2=bounds(buttons(root,name)[0])
+              adb('shell','input','tap',str((x1+x2)//2),str((y1+y2)//2))
+          def choose_tab(name):
+              # Every tap is from a fresh enabled clickable native Button. If a redraw
+              # swallowed the first, retry once only when selection still isn't real.
+              for _ in range(2):
+                  tap(name)
+                  root=wait(lambda r:selected(r,name) and ready(r),seconds=12,optional=True)
+                  if root is not None:return
+              raise CheckFailed('native-tab-not-selected')
+          def reveal(tab,predicate):
+              # Native pages have independent scroll cards; don't demand that the
+              # first viewport expose two different cards simultaneously.
+              for _ in range(5):
+                  root=wait(lambda r:selected(r,tab) and ready(r),seconds=12)
+                  if predicate(root):return
+                  scroll=[bounds(n) for n in nodes(root) if n.get('class')=='android.widget.ScrollView'
+                          and n.get('scrollable')=='true' and bounds(n)]
+                  if not scroll:
+                      wait(lambda r:selected(r,tab) and ready(r) and predicate(r),seconds=20);return
+                  x1,y1,x2,y2=scroll[0];h=y2-y1
+                  adb('shell','input','swipe',str((x1+x2)//2),str(y1+4*h//5),str((x1+x2)//2),str(y1+h//5),'400')
+              wait(lambda r:selected(r,tab) and ready(r) and predicate(r),seconds=20)
           try:
-              if sys.argv[1]=='native':
-                  wait(lambda r:has('Native transfer mode','Your devices')(r) and
-                       any(v.startswith('Local workspace ready ·') for v in labels(r)),'authenticated native startup')
-                  tap('Inbox','content-desc');wait(has('Nothing awaiting approval','Save received files'),'Inbox')
-                  tap('Send','content-desc');wait(has('Send files','Choose documents…'),'Send')
+              if MODE=='native':
+                  phase('authenticated-native-startup')
+                  # Actual Android native tab selection + authenticated status + a
+                  # native body heading prove native mode; a clipped cosmetic subtitle
+                  # is diagnostic only, not allowed to defeat these stronger signals.
+                  wait(lambda r:selected(r,'Devices') and ready(r) and has('Your devices')(r))
+                  report(current,'passed')
+                  phase('native-device-controls')
+                  reveal('Devices',lambda r:bool(buttons(r,'Show my fingerprint')))
+                  report(current,'passed')
+                  phase('native-inbox-tab')
+                  choose_tab('Inbox');wait(lambda r:selected(r,'Inbox') and has('Nothing awaiting approval')(r))
+                  report(current,'passed')
+                  phase('native-inbox-save-control')
+                  reveal('Inbox',has('Save received files'))
+                  reveal('Inbox',lambda r:bool(buttons(r,'Save to local folder…')))
+                  report(current,'passed')
+                  phase('native-send-tab')
+                  choose_tab('Send');wait(lambda r:selected(r,'Send') and has('Send files')(r))
+                  report(current,'passed')
+                  phase('native-send-document-control')
+                  reveal('Send',lambda r:bool(buttons(r,'Choose documents…')))
+                  report(current,'passed')
               else:
+                  # Preserve the genuine full workspace and authenticated WebView gate.
+                  phase('native-settings-for-webview')
                   tap('Settings')
                   for _ in range(5):
                       if 'Open full workspace' in labels(snap()):break
                       adb('shell','input','swipe','540','1750','540','600','400')
                   tap('Open full workspace');tap('Open once')
+                  report(current,'passed')
+                  phase('authenticated-rich-webview')
                   def actual_web(root):
                       return any(n.get('class','').endswith('WebView') and
                           has('OfflineBridge transfer desk','Preferences','Local service ready','Transfer desk')(n)
                           for n in nodes(root))
-                  wait(actual_web,'authenticated rich WebView',120)
-              print('Synthetic '+sys.argv[1]+' UI assertions passed.')
-          except (RuntimeError,OSError,subprocess.SubprocessError):
-              # No raw exceptions may serialize command arguments or XML.
-              print('Synthetic '+sys.argv[1]+' UI verification failed.',file=sys.stderr)
-              sys.exit(1)
+                  wait(actual_web,120)
+                  report(current,'passed')
+              phase('complete');report(current,'passed')
+              print('Synthetic '+MODE+' UI assertions passed.')
+          except CheckFailed as e:
+              report(current,'failed',str(e));sys.exit(1)
+          except subprocess.TimeoutExpired:
+              report(current,'failed','adb-command-timeout');sys.exit(1)
+          except (OSError,subprocess.SubprocessError):
+              report(current,'failed','adb-command-failed');sys.exit(1)
           PY
             if timeout 600 python3 "$W/ui-check.py" native; then record native-ui passed; else record native-ui failed; failed=1; fi
             PHASE=webview
